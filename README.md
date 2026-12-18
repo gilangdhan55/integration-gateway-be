@@ -21,7 +21,13 @@ Edit `.env.development` sebelum menjalankan server.
 - Isi `FTP_HOST`, `FTP_PORT`, `FTP_USER`, dan `FTP_PASS`. Aplikasi berhenti jika koneksi SFTP awal gagal.
 - Atur `LOCAL_INBOX_*` dan `FTP_INBOX_*` sesuai direktori lokal dan tujuan SFTP untuk setiap jenis data.
 
-Jalankan `pnpm dev`, lalu buka [status API](http://localhost:3212/) atau [Swagger UI](http://localhost:3212/api/v1/docs/). Sesuaikan port jika nilai `PORT` berubah.
+Jalankan `pnpm dev`, lalu buka [status API](http://localhost:3212/health) atau [Swagger UI](http://localhost:3212/api/v1/docs/). Sesuaikan port jika nilai `PORT` berubah.
+
+## Frontend
+
+Salin hasil build frontend ke folder `front-end/` di root proyek, sejajar dengan `src/`. Folder ini diabaikan Git dan perlu disediakan saat deployment. Pastikan `front-end/index.html` dan `front-end/assets/` tersedia sebelum server dijalankan. Restart server setelah mengganti build agar kebijakan keamanan mengikuti skrip tema terbaru.
+
+Buka `/` di port server Express. Saat halaman seperti `/dashboard` dimuat ulang, Express mengirim `index.html` agar router frontend dapat menampilkan halaman yang sesuai.
 
 ## Rute API
 

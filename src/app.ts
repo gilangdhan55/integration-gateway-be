@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import compression from 'compression';
 import fileUpload from 'express-fileupload';
 import router from './routes/index.js';
+import frontend from './routes/frontend.js';
 import logger from './config/logger.js';
 import shield from './middleware/cors.js'; 
 import cookieParser from 'cookie-parser';
@@ -60,7 +61,7 @@ app.use(
 );
 
  
-app.get('/', (_, res: Response) => {
+app.get('/health', (_, res: Response) => {
   res.json({
     success: true,
     message: 'WMS 2 API Running'
@@ -68,6 +69,10 @@ app.get('/', (_, res: Response) => {
 });
  
 app.use('/', router);
+app.use((req, res, next) => {
+  if (/^\/api(?:\/|$)/i.test(req.path)) return next();
+  frontend(req, res, next);
+});
  
 app.use((req: Request, res: Response) => {
   logger.error(`[404] ${req.method} ${req.originalUrl}`);

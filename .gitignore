@@ -47,3 +47,5 @@ public/
 *.local
 *.bak
 *.sql.bak
+
+front-end/
