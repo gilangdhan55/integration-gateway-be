@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "cross-env NODE_ENV=development nodemon",
     "build": "tsc",
-    "start": "cross-env NODE_ENV=production node dist/server.js",
+    "start": "cross-env NODE_ENV=production pm2 start dist/server.js --name ig-web",
     "type-check": "tsc --noEmit",
     "tunnel:dev": "cloudflared tunnel --url http://localhost:1126",
     "generate:crypto": "node -e \"console.log(require('crypto').randomBytes(64).toString('hex'))\"",
