@@ -15,7 +15,7 @@ import { GroupStoByOrderTypeResult, IStoColdspace } from "../types/sto.js";
 import { GroupAsnByOrderTypeResult, IAsnColdspace } from "../types/asn.js";
 
 const  { NODE_ENV } = env;
-const allowedSave:Array<string>  = ['tsap3_id', 'wms_id'];
+const allowedSave:Array<string>  = ['pandurasa_id'];
 
 export async function saveFiles(
   folderPath: string,
