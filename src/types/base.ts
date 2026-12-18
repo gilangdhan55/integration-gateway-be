@@ -45,3 +45,16 @@ export interface IdocNumValidationResult {
   status: boolean;
   documentCode: docCodeTypes;
 }
+
+export interface ISummaryCount {
+  today: number;
+  last7Days: number;
+  last30Days: number;
+}
+
+export interface ISummaryCountRes{
+  PO: ISummaryCount,
+  DO: ISummaryCount,
+  STO: ISummaryCount,
+  ASN: ISummaryCount,
+}

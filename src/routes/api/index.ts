@@ -8,6 +8,7 @@ import doRoutes from "./do.js";
 import stoRoutes from "./sto.js";
 import asnRoutes from "./asn.js";
 import combineRoute from "./combine.js";
+import { authenticate } from "../../middleware/authenticate.js";
 
 const routesApiv1 = express.Router(); 
  
@@ -19,5 +20,6 @@ routesApiv1.use("/sto", stoRoutes);
 routesApiv1.use("/asn", asnRoutes);
 routesApiv1.use("/combine", combineRoute);
 routesApiv1.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+routesApiv1.get("/statistics/summary", authenticate, MasterController.summaryDocuments);
   
 export default routesApiv1;

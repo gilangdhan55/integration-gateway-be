@@ -2,7 +2,7 @@ import BaseModel from './baseModel.js';
 import logger from '../../config/logger.js';
 import type { LoadDoPayload } from '../../schemas/global.schema.js';
 import type { DoDetailItem, DoDocument, DoDocumentRow, IAffectedInsertDoLocal, IDoColdspace, IDOlocalKeyDelete, IDoValidationDoc, ILoadDoDocuments, ILocalDo, DoType } from '../../types/do.js';
-import { companyDbType, companyIdType, docUploadPayload, trkTypeDocType } from '../../types/base.js';
+import { companyDbType, companyIdType, docUploadPayload, ISummaryCount, trkTypeDocType } from '../../types/base.js';
 import { AppError } from '../../utils/AppError.js';
 import { execDo } from '../../helper/db-helper.js';
 
@@ -460,7 +460,7 @@ class DoModel extends BaseModel {
             (
               SELECT TOP (1)
                 dn.pl_np
-              FROM r_dn_coldspace dn (NOLOCK)
+              FROM ?? dn (NOLOCK)
               WHERE dn.DO_NO = s.DO_NO
                 AND dn.ORDER_TYPE = s.ORDER_TYPE
                 AND dn.COMP_CODE = s.COMP_CODE
@@ -496,7 +496,7 @@ class DoModel extends BaseModel {
           GROUP BY s.DO_NO, s.ORDER_TYPE, s.COMP_CODE
           ORDER BY s.COMP_CODE
           FOR JSON PATH
-        )) AS compStatus`, [this.TB_DN, this.TB_DN, this.TB_DN, this.TB_DO, companyId]),
+        )) AS compStatus`, [this.TB_DN, this.TB_DN, this.TB_DN, this.TB_DN, this.TB_DO, companyId]),
         't1.created_at',
         db.raw(`(
           SELECT TOP (1) dn.doc_num
@@ -595,6 +595,35 @@ class DoModel extends BaseModel {
       ...item,
       batches: batches ? JSON.parse(batches) : [],
     }));
+  }
+
+  static async countSummaryDo(companyId: companyIdType) : Promise<ISummaryCount> {
+    try {
+      const db      = this.db;
+      const builder = db.raw(`
+        SELECT
+            COUNT(DISTINCT CASE WHEN CAST(created_at AS date) = CAST(GETDATE() AS date) THEN CONCAT(DO_NO, '|', ORDER_TYPE) END) AS today,
+            COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -7, GETDATE()) AS date) THEN CONCAT(DO_NO, '|', ORDER_TYPE) END) AS last7Days,
+            COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -30, GETDATE()) AS date) THEN CONCAT(DO_NO, '|', ORDER_TYPE) END) AS last30Days
+        FROM ??
+        WHERE COMPANY_ID = ?
+          AND is_cancel = 0
+          AND is_success = 1
+          AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+          AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)); 
+      `, [this.TB_DO, companyId]);
+
+      const result = await this.query(builder);
+        
+      return result as ISummaryCount;
+    } catch (error: unknown) { 
+      logger.error(`Error in countSummaryDo: ${error}`);
+      return {
+        today: 0, 
+        last7Days:0,
+        last30Days:0
+      } as ISummaryCount;
+    } 
   }
 }
 

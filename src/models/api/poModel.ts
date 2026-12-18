@@ -1,7 +1,7 @@
 import BaseModel from './baseModel.js'; 
 import logger from '../../config/logger.js'; 
 import { HeaderPoDocument, IAffectedInsertPoLocal, IDetailItem, ILoadPoDocuments, ILocalPo, IPoColdspace, IPOlocalKeyDelete, IPoValidationDoc, PoDocument } from '../../types/po.js';
-import { companyIdType, companyDbType, docUploadPayload } from '../../types/base.js'; 
+import { companyIdType, companyDbType, docUploadPayload, ISummaryCount } from '../../types/base.js'; 
 import type { LoadPoPayload } from '../../schemas/global.schema.js';
 
 const documentDateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok' });
@@ -409,6 +409,34 @@ class PoModel extends BaseModel {
     } catch (error: unknown) { 
       logger.error(`Error in headerDocumentPo: ${error}`);
       throw error;
+    } 
+  }
+
+  static async countSummaryPo(companyId: companyIdType) : Promise<ISummaryCount> {
+    try {
+      const db      = this.db;
+      const builder = db.raw(`
+        SELECT
+          COUNT(DISTINCT CASE WHEN CAST(created_at AS date) = CAST(GETDATE() AS date) THEN CONCAT(PO_NO, '|', PO_TYPE) END) AS today,
+          COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -7, GETDATE()) AS date) THEN CONCAT(PO_NO, '|', PO_TYPE) END) AS last7Days,
+          COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -30, GETDATE()) AS date) THEN CONCAT(PO_NO, '|', PO_TYPE) END) AS last30Days
+        FROM ??
+        WHERE COMPANY_ID = ? 
+          AND is_success = 1
+          AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+          AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1));   
+      `, [this.TB_PO, companyId]);
+
+      const result = await this.query(builder);
+        
+      return result as ISummaryCount;
+    } catch (error: unknown) { 
+      logger.error(`Error in countSummaryPo: ${error}`);
+      return {
+        today: 0, 
+        last7Days:0,
+        last30Days:0
+      } as ISummaryCount;
     } 
   }
   

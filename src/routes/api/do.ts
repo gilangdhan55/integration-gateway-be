@@ -9,4 +9,5 @@ doRoutes.post("/search", authenticate, doController.searchDocuments);
 doRoutes.post("/upload", authenticate, doController.uploadDocuments);
 doRoutes.post("/detail", authenticate, doController.detailDocuments);
 
+
 export default doRoutes;

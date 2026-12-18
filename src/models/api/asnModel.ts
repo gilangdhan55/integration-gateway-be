@@ -1,5 +1,5 @@
 import type { AsnDetailItem } from '../../types/asn.js';
-import type { docUploadPayload } from '../../types/base.js';
+import type { docUploadPayload, ISummaryCount } from '../../types/base.js';
 import BaseModel from './baseModel.js';
 import { dbName } from '../../helper/app-helper.js';
 import type { LoadAsnPayload } from '../../schemas/global.schema.js';
@@ -526,6 +526,33 @@ class AsnModel extends BaseModel {
     } catch (error: unknown) {
       console.error("Error running insert ASN Log:", error);
       return null;
+    } 
+  }
+
+  static async countSummaryAsn(companyId: companyIdType) : Promise<ISummaryCount> {
+    try {
+      const db      = this.db;
+      const builder = db.raw(`
+        SELECT
+            COUNT(DISTINCT CASE WHEN CAST(created_at AS date) = CAST(GETDATE() AS date) THEN CONCAT(ASN_DOC_NO, '|', ASN_TYPE, '|', SERIES) END) AS today,
+            COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -7, GETDATE()) AS date) THEN CONCAT(ASN_DOC_NO, '|', ASN_TYPE, '|', SERIES) END) AS last7Days,
+            COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -30, GETDATE()) AS date) THEN CONCAT(ASN_DOC_NO, '|', ASN_TYPE, '|', SERIES) END) AS last30Days
+        FROM ??
+        WHERE COMPANY_ID = ? 
+          AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+          AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1));  
+      `, [this.TB_ASN, companyId]);
+
+      const result = await this.query(builder);
+        
+      return result as ISummaryCount;
+    } catch (error: unknown) { 
+      logger.error(`Error in countSummaryAsn: ${error}`);
+      return {
+        today: 0, 
+        last7Days:0,
+        last30Days:0
+      } as ISummaryCount;
     } 
   }
 }

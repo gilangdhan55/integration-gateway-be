@@ -2,7 +2,7 @@ import BaseModel from './baseModel.js';
 import logger from '../../config/logger.js';
 import type { LoadStoPayload } from '../../schemas/global.schema.js';
 import type { HeaderStoDocument, IAffectedInsertStoLocal, ILoadStoDocuments, ILocalSto, IStoColdspace, IStolocalKeyDelete, IStoValidationDoc, StoDetailBatch, StoDetailItem, StoDocument } from '../../types/sto.js';
-import { companyDbType, companyIdType, docUploadPayload, trkTypeDocType } from '../../types/base.js';
+import { companyDbType, companyIdType, docUploadPayload, ISummaryCount, trkTypeDocType } from '../../types/base.js';
 import { execDo } from '../../helper/db-helper.js';
 import { AppError } from '../../utils/AppError.js';
 
@@ -464,6 +464,34 @@ class StoModel extends BaseModel {
 
       return { ...item, qtyDn, qtyGr, batches, errorBatch };
     });
+  }
+
+  static async countSummarySto(companyId: companyIdType) : Promise<ISummaryCount> {
+    try {
+      const db      = this.db;
+      const builder = db.raw(`
+        SELECT
+            COUNT(DISTINCT CASE WHEN CAST(created_at AS date) = CAST(GETDATE() AS date) THEN CONCAT(STO_NO, '|', SERIES) END) AS today,
+            COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -7, GETDATE()) AS date) THEN CONCAT(STO_NO, '|', SERIES) END) AS last7Days,
+            COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -30, GETDATE()) AS date) THEN CONCAT(STO_NO, '|', SERIES) END) AS last30Days
+        FROM ??
+        WHERE COMPANY_ID = ?
+          AND is_cancel = 1
+          AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+          AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)); 
+      `, [this.TB_STO, companyId]);
+
+      const result = await this.query(builder);
+        
+      return result as ISummaryCount;
+    } catch (error: unknown) { 
+      logger.error(`Error in countSummarySto: ${error}`);
+      return {
+        today: 0, 
+        last7Days:0,
+        last30Days:0
+      } as ISummaryCount;
+    } 
   }
 }
 
