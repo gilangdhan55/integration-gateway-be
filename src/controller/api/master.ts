@@ -1,0 +1,47 @@
+import { Request, Response } from "express";
+import BaseController from "../baseController.js";  
+import MasterService from '../../service/MasterService.js';
+import { docTypes } from "../../types/base.js";
+
+class MasterController extends BaseController {
+  private static instance: MasterController; 
+  private readonly typeDocAllowed : string[] = ['do','sto','asn','po','combine'];
+
+  private constructor() {
+    super();
+    this.documentsLoadType = this.documentsLoadType.bind(this); 
+  }
+
+  static getInstance(): MasterController {
+    if (!MasterController.instance)
+      MasterController.instance = new MasterController();
+    return MasterController.instance;
+  }
+
+  async documentsLoadType(req: Request, res: Response): Promise<void> {
+    try {  
+      if(!this.typeDocAllowed.includes(req.params.type as string)){
+        return this.sendError(res, "Type doc tidak di izinkan", 403);
+      }
+      
+      const typeDoc = req.params.type;
+
+      if (typeof typeDoc !== 'string' || !typeDoc) {
+        return this.sendError(res, "Type doc tidak di izinkan", 403);
+      }
+
+      const result = await MasterService.documentLoadType(typeDoc.trim().replace(/\s/g, "") as docTypes);
+      
+      this.sendResponse(res, {
+        message: "Success",
+        status: true,
+        data: result 
+      });
+    } catch (error: unknown) {
+      this.handleError(res, error);
+    }
+  } 
+
+}
+
+export default MasterController.getInstance(); 

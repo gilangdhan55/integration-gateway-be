@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext", 
+    "rootDir": "src",
+    "outDir": "dist", 
+    "strict": true, 
+    "esModuleInterop": true,
+    "incremental": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,   
+    "resolveJsonModule": true, 
+    "types": ["node"], 
+    "sourceMap": true,
+    "inlineSources": true
+  },
+  "include": ["src"],
+  "exclude": ["dist", "node_modules"]
+}

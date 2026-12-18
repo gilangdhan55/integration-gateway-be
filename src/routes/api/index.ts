@@ -1,0 +1,23 @@
+import express from "express";    
+import authRoutes from "./auth.js"; 
+import poRoutes from "./po.js";
+import swaggerUi from 'swagger-ui-express';
+import MasterController from '../../controller/api/master.js';
+import swaggerDocument from '../../../swagger-output.json' with { type: 'json' };
+import doRoutes from "./do.js";
+import stoRoutes from "./sto.js";
+import asnRoutes from "./asn.js";
+import combineRoute from "./combine.js";
+
+const routesApiv1 = express.Router(); 
+ 
+routesApiv1.use("/auth", authRoutes);
+routesApiv1.use("/documents/:type", MasterController.documentsLoadType);
+routesApiv1.use("/po", poRoutes);
+routesApiv1.use("/do", doRoutes);
+routesApiv1.use("/sto", stoRoutes);
+routesApiv1.use("/asn", asnRoutes);
+routesApiv1.use("/combine", combineRoute);
+routesApiv1.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+  
+export default routesApiv1;

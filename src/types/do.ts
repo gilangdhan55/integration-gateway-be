@@ -1,0 +1,161 @@
+import type { companyDbType, companyIdType, operatorExec, statusDoc, trkTypeOutbond, typeCompCode } from "./base.js";
+
+export type DoType = 'ITEM' | 'BUND' | 'SMPL' | 'LSTG' | 'RPLC' | 'PROD';
+
+export interface DoDocument {
+  trkType: trkTypeOutbond;
+  docNum: number | string;
+  noReff: string | null;
+  docDate: string | null;
+  delDate: string | null;
+  vendor: string | null;
+  vendorName: string | null;
+  shippment: string | null;
+  compStatus: DoCompanyStatus[];
+  created_at: string | null;
+  sjNo: number | string | null;
+}
+
+export interface DoCompanyStatus {
+  compCode?: typeCompCode;
+  plNumber: string;
+  uploadStatus: statusDoc;
+  dnStatus: 'Posted Sap' | 'Partial / DN Not match' | 'DN Arrived' | 'Waiting DN';
+}
+
+export type DoDocumentRow = Omit<DoDocument, 'compStatus'> & {
+  compStatus: string | null;
+};
+
+export interface DoDetailBatch {
+  DO_NO: DoDocument['docNum'];
+  ORDER_TYPE: DoDocument['trkType'];
+  compCode: string;
+  lineNum: number;
+  itemCode: string;
+  expDate: string | null;
+  expDateDn: string | null;
+  qty: number | null;
+  qtyDn: number;
+}
+
+export interface DoDetailItem {
+  compCode: string;
+  lineNum: number;
+  itemCode: string;
+  itemName: string;
+  qty: number;
+  qtyDn: number;
+  batches: DoDetailBatch[];
+}
+
+export interface DoDocumentDetail extends DoDocument {
+  items: DoDetailItem[];
+}
+
+export interface ILoadDoDocuments {
+  data: DoDocument[];
+  page: number;
+  limit: number;
+  totalRecord: number;
+  totalPage: number;
+}
+
+export interface IDoValidationDoc {
+  DO_NO: number;
+  ORDER_TYPE: DoType;
+  LINE_NO: number;
+  SERIES: string;
+}
+
+export interface IDoColdspace { 
+  SERIES: string;
+  COMP_CODE: string;
+  DO_NO: number | string;
+  STO_NO: string;
+  ORDER_TYPE: DoType;
+  DO_DATE: string;
+  DEL_DATE: string;
+  SUP_SITE: string;
+  SITE: string
+  LINE_NO: number;
+  SKU: string;
+  QTY: number;
+  LOT: string;
+  PRICE: number | string;
+  ADDRESS: string;
+  ADDRESS2: string;
+  URGENT: string;
+  ETA: string;
+  GENCOMM: string;
+  CUST_INST: string;
+  OUTLETID: string;
+  PO_EXPIRY_DATE: string;
+  MED_TYPE: number;
+  MED_REASON: string;
+  CONSIGNEE_DESC: string;  
+  WhsCode: string;
+  Type?: 's' | 'd';
+  BATCHNUM?: string;
+  status?: number;
+  CARRIER_NAME?: string;
+  SERVICE_TYPE?: string;
+  is_new_outlet?: number;
+  is_new_sku?: number;
+  is_success?: number | null;
+}
+
+export interface ILocalDo {
+  DO_NO: number;
+  ORDER_TYPE: trkTypeOutbond;
+  LINE_NO: number;
+  SKU: string;
+  COMPANY_ID: companyIdType;
+  QTY: number;
+  ismatch: null | number;
+  jo_status: null | number;
+  is_success: null | number;
+  name_file: string;
+  SERIES: string;
+}
+
+export type GroupedDo = Record<string, Record<string, IDoColdspace[]>>;
+
+export interface GroupDoByOrderTypeResult {
+  dataPre: GroupedDo;
+  dataOri: GroupedDo;
+}
+ 
+export interface IDOlocalKeyDelete {
+  DO_NO: number; 
+  ORDER_TYPE: DoType;
+  COMP_CODE: number;
+  COMPANY_ID: companyIdType;
+} 
+
+export interface IDoUpload extends IDoColdspace {
+  is_upload?: number;
+  name_file?: string;
+  status?: number;
+  path_file?: string;
+  created_by?: string; 
+  COMPANY_ID:companyIdType;
+}
+
+export interface IAffectedInsertDoLocal {
+  id: number;
+  DO_NO: number;
+  ORDER_TYPE: trkTypeOutbond;
+  DO_DATE: string;
+  SITE: string;
+  SKU: string; 
+  COMPANY_ID: companyIdType;
+}
+
+
+export type doValidationDoc = ( 
+  company: companyDbType, 
+  operator:  operatorExec, 
+  docNum : string,  
+  docNumTo: string | null
+) => Promise<IDoValidationDoc[] | undefined>;
