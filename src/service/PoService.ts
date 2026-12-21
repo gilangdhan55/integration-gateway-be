@@ -14,7 +14,9 @@ import { IItemSap } from "../types/item.js";
 
 class PoService extends BaseService {
   async loadListPo(options: LoadPoPayload, signal?: AbortSignal) {
-    return PoModel.loadListPo(options, signal);
+    const dbSap = dbName[options.companyId];
+    
+    return PoModel.loadListPo(options, dbSap, signal);
   }
 
   async searchDocuments(

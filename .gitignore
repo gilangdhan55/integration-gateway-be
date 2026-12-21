@@ -49,3 +49,5 @@ public/
 *.sql.bak
 
 front-end/
+
+test/

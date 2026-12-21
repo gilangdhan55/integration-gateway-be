@@ -58,6 +58,23 @@ class MasterController extends BaseController {
     }
 
   }
+  
+  volumeSummary = async (req: Request, res: Response): Promise<void>  => {
+    try { 
+      if(!req.auth) return this.sendError(res, 'Login session not found', 401);
+
+      const result = await MasterService.volumeSummary(req.auth.companyId);
+
+      this.sendResponse(res, {
+        message: "Success",
+        status: true,
+        data: result 
+      });
+    } catch (error: unknown) {
+      this.handleError(res, error);
+    }
+
+  }
 
 }
 

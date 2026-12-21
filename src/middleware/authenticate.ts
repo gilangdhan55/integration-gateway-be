@@ -104,7 +104,7 @@ export async function authenticate(
       decoded.sessionId,
       decoded.sub
     );
-    console.log(session)
+    // console.log(session)
 
     // const sessionMs = performance.now() - sessionStart;
     // const authTotalMs = performance.now() - authStart;

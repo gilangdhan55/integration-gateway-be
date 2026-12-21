@@ -107,6 +107,9 @@ class DoService extends BaseService {
     const dataDo : IDoColdspace[]         = [];
     const fileNames : IFileName[]         = [];
     
+    const isDevelopment = this.NODE_ENV === "development";
+    const isAllowed = this.allowedSave.includes(companyId);
+
     for (const [key, dataGroup] of Object.entries(dataPre)) {
       const stoNo = Object.keys(dataPre[key])[0].split("#")[0];
       
@@ -139,7 +142,6 @@ class DoService extends BaseService {
       const successFiles = respon
         .filter((f) => f.status === true)
         .map((f) => f.fileName);
-        
       const dataOriPo = dataOri[key]?.[stoNo] ?? [];
       const oksFiltered = dataOriPo
       .filter((item) => {
@@ -150,15 +152,15 @@ class DoService extends BaseService {
       })
       .map((item: IDoColdspace) => ({
         ...item, 
-        is_success: this.NODE_ENV === "development" || this.allowedSave.includes(companyId) ? 1 :  isUpdateData ? 4 : null,
-        is_new_sku: isSkuUpdate ? 1 : 0,
-        is_new_outlet: isOutletUpdate ? 1: 0,
+        is_success: isDevelopment || isAllowed ? 1 : isUpdateData ? 4 : null,
+        is_new_sku: isDevelopment && isAllowed ? 0 : 1,
+        is_new_outlet: isDevelopment && isAllowed ? 0 : 1,
       })); 
 
       dataDo.push(...oksFiltered);
     }
      
-    if (this.NODE_ENV !== "development" || this.allowedSave.includes(companyId)) {
+    if (!isDevelopment || isAllowed) {
       await this.saveData(
         { 
           data: dataDo,

@@ -152,7 +152,7 @@ class poController extends BaseController {
       const message = await hitProsesGrSap({
         ...parsed.data, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId,
       });
 
       this.sendResponse(res, {

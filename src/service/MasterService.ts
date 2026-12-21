@@ -1,9 +1,6 @@
-import { companyIdType, docTypes, ISummaryCountRes } from "../types/base.js";
-import masterModel from "../models/api/master.js";
-import DoModel from "../models/api/doModel.js";
-import PoModel from "../models/api/poModel.js";
-import StoModel from "../models/api/stoModel.js";
-import AsnModel from "../models/api/asnModel.js";
+import { companyIdType, docTypes, ISummaryCount, ISummaryVolume } from "../types/base.js";
+import masterModel from "../models/api/master.js"; 
+import baseModel from "../models/api/baseModel.js";
 
 class MasterService { 
   // private readonly typeDocAllowed : string[] = ['do','sto','asn','po']; 
@@ -11,20 +8,12 @@ class MasterService {
     return masterModel.documentLoadType(docType);
   }
 
-  async documentSummary(companyId: companyIdType) : Promise<ISummaryCountRes> { 
-    const [doSummary, poSummary, stoSummary, asnSummary] = await Promise.all([
-      DoModel.countSummaryDo(companyId),
-      PoModel.countSummaryPo(companyId),
-      StoModel.countSummarySto(companyId),
-      AsnModel.countSummaryAsn(companyId),
-    ]);
+  async documentSummary(companyId: companyIdType) : Promise<ISummaryCount[]> { 
+    return await baseModel.countSummaryDoc(companyId); 
+  }
 
-    return {
-      DO: doSummary,
-      PO: poSummary,
-      STO: stoSummary,
-      ASN: asnSummary
-    } 
+  async volumeSummary(companyId: companyIdType) : Promise<ISummaryVolume[]> {  
+    return await baseModel.volumeSummary(companyId); 
   }
   
 }

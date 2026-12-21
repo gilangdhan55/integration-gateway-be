@@ -2,6 +2,8 @@ import { db } from "../../config/db.js";
 import { format } from "sql-formatter"; 
 import type { Knex } from "knex"; 
 import {env}  from "../../config/env.js";
+import { companyIdType, ISummaryCount, ISummaryVolume } from "../../types/base.js";
+import logger from "../../config/logger.js";
 
 interface SqlServerRequest {
   on(event: 'row', listener: (columns: { metadata: { colName: string }; value: unknown }[]) => void): void;
@@ -123,10 +125,149 @@ class baseModel {
 
     return await query as T;
   }
+  
+  static async countSummaryDoc(
+    companyId: companyIdType
+  ) : Promise<ISummaryCount[]|[]> { 
+    try {  
+      const builder = db.raw(`
+      SELECT
+          COUNT(DISTINCT CASE WHEN CAST(created_at AS date) = CAST(GETDATE() AS date) THEN CONCAT(PO_NO, '|', SERIES) END) AS today,
+          COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -7, GETDATE()) AS date) THEN CONCAT(PO_NO, '|', SERIES) END) AS last7Days,
+          COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -30, GETDATE()) AS date) THEN CONCAT(PO_NO, '|', SERIES) END) AS last30Days,
+          'PO' typeDoc
+      FROM ?? 
+      WHERE COMPANY_ID = ?
+        AND is_success = 1
+        AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+        AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+        
+      union all
 
-   
- 
+      SELECT
+        COUNT(DISTINCT CASE WHEN CAST(created_at AS date) = CAST(GETDATE() AS date) THEN CONCAT(DO_NO, '|', ORDER_TYPE) END) AS today,
+        COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -7, GETDATE()) AS date) THEN CONCAT(DO_NO, '|', ORDER_TYPE) END) AS last7Days,
+        COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -30, GETDATE()) AS date) THEN CONCAT(DO_NO, '|', ORDER_TYPE) END) AS last30Days,
+        'DO' typeDoc
+      FROM ??
+      WHERE COMPANY_ID = ?
+        AND is_cancel = 0
+        AND is_success = 1
+        AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+        AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+        
+      union all
 
+      SELECT
+        COUNT(DISTINCT CASE WHEN CAST(created_at AS date) = CAST(GETDATE() AS date) THEN CONCAT(STO_NO, '|', SERIES) END) AS today,
+        COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -7, GETDATE()) AS date) THEN CONCAT(STO_NO, '|', SERIES) END) AS last7Days,
+        COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -30, GETDATE()) AS date) THEN CONCAT(STO_NO, '|', SERIES) END) AS last30Days,
+        'STO' typeDoc
+      FROM ??
+      WHERE COMPANY_ID = ?
+        AND is_cancel = 0
+        AND is_success = 1
+        AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+        AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+
+      union all
+
+      SELECT
+        COUNT(DISTINCT CASE WHEN CAST(created_at AS date) = CAST(GETDATE() AS date) THEN CONCAT(ASN_DOC_NO, '|', SERIES) END) AS today,
+        COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -7, GETDATE()) AS date) THEN CONCAT(ASN_DOC_NO, '|', SERIES) END) AS last7Days,
+        COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -30, GETDATE()) AS date) THEN CONCAT(ASN_DOC_NO, '|', SERIES) END) AS last30Days,
+        'ASN' typeDoc
+      FROM ??
+      WHERE COMPANY_ID = ?
+        AND is_success = 1
+        AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+        AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)) 
+      `, [
+        this.TB_PO, companyId,
+        this.TB_DO, companyId,
+        this.TB_STO, companyId,
+        this.TB_ASN, companyId
+      ]);
+
+      const result = await this.query(builder);
+        
+      return result as ISummaryCount[];
+    } catch (error: unknown) { 
+      logger.error(`Error in countSummaryDoc: ${error}`);
+      return [];
+    }  
+  }
+  
+  static async volumeSummary(companyId: companyIdType) : Promise<ISummaryVolume[]|[]> {
+    try {
+      const db      = this.db;
+      const builder = db.raw(`
+        SELECT
+            CAST(created_at AS DATE) AS uploadDate,
+            COUNT(DISTINCT CONCAT(PO_NO, '|', SERIES)) AS totalDoc, 
+          'PO' typeDoc
+        FROM ??
+        WHERE COMPANY_ID = ? 
+            AND is_success = 1
+            AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+            AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+        GROUP BY CAST(created_at AS DATE)
+          
+        union all
+
+        SELECT
+            CAST(created_at AS DATE) AS uploadDate,
+            COUNT(DISTINCT CONCAT(DO_NO, '|', ORDER_TYPE, '|', SERIES)) AS totalDoc, 
+          'DO' typeDoc
+        FROM ??
+        WHERE COMPANY_ID = ?
+            AND is_cancel = 0
+            AND is_success = 1
+            AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+            AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+        GROUP BY CAST(created_at AS DATE)
+          
+        union all
+
+        SELECT
+            CAST(created_at AS DATE) AS uploadDate,
+            COUNT(DISTINCT CONCAT(STO_NO, '|', SERIES)) AS totalDoc, 
+          'STO' typeDoc
+        FROM ??
+        WHERE COMPANY_ID = ?
+            AND is_cancel = 0
+            AND is_success = 1
+            AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+            AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+        GROUP BY CAST(created_at AS DATE)
+
+        union all
+
+        SELECT
+            CAST(created_at AS DATE) AS uploadDate,
+            COUNT(DISTINCT CONCAT(ASN_DOC_NO,'|',ASN_TYPE, '|', SERIES)) AS totalDoc, 
+          'ASN' typeDoc
+        FROM ??
+        WHERE COMPANY_ID = ?
+            AND is_success = 1
+            AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
+            AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+        GROUP BY CAST(created_at AS DATE)
+      `, [
+        this.TB_PO, companyId,
+        this.TB_DO, companyId,
+        this.TB_STO, companyId,
+        this.TB_ASN, companyId
+      ]);
+
+      const result = await this.query(builder);
+      
+      return result as ISummaryVolume[];
+    } catch (error: unknown) { 
+      logger.error(`Error in countSummaryDo: ${error}`);
+      return [];
+    } 
+  }
 }
 
 

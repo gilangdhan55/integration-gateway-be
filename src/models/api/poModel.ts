@@ -1,48 +1,69 @@
 import BaseModel from './baseModel.js'; 
 import logger from '../../config/logger.js'; 
 import { HeaderPoDocument, IAffectedInsertPoLocal, IDetailItem, ILoadPoDocuments, ILocalPo, IPoColdspace, IPOlocalKeyDelete, IPoValidationDoc, PoDocument } from '../../types/po.js';
-import { companyIdType, companyDbType, docUploadPayload, ISummaryCount } from '../../types/base.js'; 
+import { companyIdType, companyDbType, docUploadPayload } from '../../types/base.js'; 
 import type { LoadPoPayload } from '../../schemas/global.schema.js';
 
 const documentDateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok' });
 
 class PoModel extends BaseModel {
   
-  static async loadListPo(options: LoadPoPayload, signal?: AbortSignal): Promise<ILoadPoDocuments | undefined> {
+  static async loadListPo(options: LoadPoPayload, dbSap: companyDbType, signal?: AbortSignal): Promise<ILoadPoDocuments | undefined> {
     try {
       const db = this.db;
       const { companyId, page = 1, limit = 10 } = options;
-      const unpaged = options.page === undefined && options.limit === undefined;
-      const today = new Date();
-      const dateFrom = options.dateFrom ?? documentDateFormat.format(today.getTime() - 7 * 86400000);
-      const dateTo = options.dateTo ?? documentDateFormat.format(today);
-      const headers = db.raw(`
-        SELECT PO_NO, PO_TYPE, MAX(PO_DATE) AS PO_DATE, MAX(PO_DEL) AS PO_DEL,
-          MAX(VENDOR) AS VENDOR, MAX(VNAME) AS VNAME, MAX(created_at) AS created_at
-        FROM ?? WITH (NOLOCK)
-        WHERE COMPANY_ID = ? AND created_at >= CAST(? AS DATE)
-          AND created_at < DATEADD(day, 1, CAST(? AS DATE))
-        GROUP BY PO_NO, PO_TYPE
-      `, [this.TB_PO, companyId, dateFrom, dateTo]);
+
+      const unpaged       = options.page === undefined && options.limit === undefined;
+      const today         = new Date();
+      const dateFrom      = options.dateFrom ?? documentDateFormat.format(today.getTime() - 7 * 86400000);
+      const dateTo        = options.dateTo ?? documentDateFormat.format(today);
+      const search        = options.search?.trim() ?? '';
+      const useDateRange  = search.length < 4 || options.dateFrom != null || options.dateTo != null;
+
+      const dateFilter = useDateRange
+        ? 'AND t1.created_at >= CAST(? AS DATE) AND t1.created_at < DATEADD(day, 1, CAST(? AS DATE))'
+        : '';
+      const dateBindings = useDateRange ? [dateFrom, dateTo] : [];
+
+      const headers = db.with('Src', db.raw(`
+        SELECT t1.PO_NO, t1.PO_TYPE, t1.PO_DATE, t1.PO_DEL, t1.VENDOR, t1.VNAME,
+          t1.created_at, 1 AS src_priority
+        FROM ?? t1 WITH (NOLOCK)
+        WHERE t1.COMPANY_ID = ? ${dateFilter}
+        UNION ALL
+        SELECT t1.PO_NO, t1.TRK_TYPE, t1.PO_DATE, t1.PO_DEL, t2.VENDOR, t2.VNAME,
+          t1.created_at, 2 AS src_priority
+        FROM ?? t1 WITH (NOLOCK)
+        INNER JOIN ?? t2 WITH (NOLOCK) ON t1.PO_NO = t2.PO_NO
+          AND t1.TRK_TYPE = t2.PO_TYPE AND t1.COMPANY_ID = t2.COMPANY_ID
+        WHERE t1.COMPANY_ID = ? ${dateFilter}
+          AND (t1.jo_status IS NULL OR t1.jo_status <> 3)
+      `, [this.TB_PO, companyId, ...dateBindings, this.TB_GR, this.TB_PO, companyId, ...dateBindings]))
+        .with('Ranked', db.raw(`
+          SELECT *, ROW_NUMBER() OVER (
+            PARTITION BY PO_NO, PO_TYPE ORDER BY src_priority DESC, created_at DESC
+          ) AS rn FROM Src
+        `))
+        .with('PoHeader', db.raw(`
+          SELECT PO_NO, PO_TYPE, PO_DATE, PO_DEL, VENDOR, VNAME, created_at
+          FROM Ranked WHERE rn = 1
+        `));
 
       const source = db.from('PoHeader as t1')
-        .joinRaw(`LEFT JOIN [pksrv-sap].pandurasa_live.dbo.opor t2 WITH (NOLOCK)
-          ON t1.PO_NO = t2.DocNum AND ? = 'pandurasa_id'
-          LEFT JOIN [pksrv-sap].triboga.dbo.opor t3 WITH (NOLOCK)
-          ON t1.PO_NO = t3.DocNum AND ? = 'triboga_id'`, [companyId, companyId]);
+        .joinRaw(`LEFT JOIN [pksrv-sap].??.dbo.opor t2 WITH (NOLOCK)
+          ON t1.PO_NO = t2.DocNum`, [dbSap]);
 
-      if (options.search) {
-        const pattern = this.documentSearchPattern(options.search);
+      if (search) {
+        const pattern = this.documentSearchPattern(search);
         source.where(function () {
           this.whereRaw("CONVERT(nvarchar(50), t1.PO_NO) LIKE ? ESCAPE '~'", [pattern])
             .orWhereRaw("t1.VNAME LIKE ? ESCAPE '~'", [pattern])
-            .orWhereRaw("t2.numAtCard LIKE ? ESCAPE '~'", [pattern])
-            .orWhereRaw("t3.numAtCard LIKE ? ESCAPE '~'", [pattern]);
+            .orWhereRaw("t2.numAtCard LIKE ? ESCAPE '~'", [pattern]);
         });
       }
 
       const documents = source.clone().select(db.raw(`
-        t1.PO_TYPE AS trkType, t1.PO_NO AS docNum, COALESCE(t2.numAtCard, t3.numAtCard) AS noReff,
+        t1.PO_TYPE AS trkType, t1.PO_NO AS docNum, t2.numAtCard AS noReff,
         CAST(t1.PO_DATE AS DATE) AS docDate, CAST(t1.PO_DEL AS DATE) AS delDate,
         t1.VENDOR AS vendor, t1.VNAME AS vendorName,
         JSON_QUERY((
@@ -55,14 +76,14 @@ class PoModel extends BaseModel {
         .joinRaw('LEFT JOIN GrNoJson gr ON gr.PO_NO = t1.PO_NO AND gr.TRK_TYPE = t1.PO_TYPE')
         .joinRaw('LEFT JOIN GrSubmit grs ON grs.PO_NO = t1.PO_NO AND grs.TRK_TYPE = t1.PO_TYPE');
 
-      const list = db.with('PoHeader', headers)
+      const list = headers.clone()
         .with('GrItems', db.raw(`
           SELECT gr.PO_NO, gr.TRK_TYPE, gr.COMP_CODE, gr.WMS_ASN_NO, gr.jo_status,
             gr.ismatch, gr.QTYGR, gr.doc_num
           FROM ?? gr WITH (NOLOCK)
           INNER JOIN PoHeader po ON po.PO_NO = gr.PO_NO AND po.PO_TYPE = gr.TRK_TYPE
-          WHERE gr.TRK_TYPE = 'ITEM'
-        `, [this.TB_GR]))
+          WHERE gr.TRK_TYPE = 'ITEM' AND gr.COMPANY_ID = ?
+        `, [this.TB_GR, companyId]))
         .with('GrAgg', db.raw(`
           SELECT PO_NO, TRK_TYPE, COMP_CODE, MAX(WMS_ASN_NO) AS wms_asn_no,
             MAX(CASE WHEN jo_status = 3 THEN 1 ELSE 0 END) AS has_posted_sap,
@@ -72,8 +93,9 @@ class PoModel extends BaseModel {
           FROM GrItems GROUP BY PO_NO, TRK_TYPE, COMP_CODE
         `))
         .with('GrSubmit', db.raw(`
-          SELECT PO_NO, TRK_TYPE,
-            MIN(CASE WHEN jo_status <> 3 OR jo_status IS NULL THEN 1 ELSE 0 END) AS canSubmit
+          SELECT 
+          PO_NO, TRK_TYPE,
+            MAX(CASE WHEN jo_status <> 3 OR jo_status IS NULL THEN 1 ELSE 0 END) AS canSubmit
           FROM GrItems GROUP BY PO_NO, TRK_TYPE
         `))
         .with('PoStatus', db.raw(`
@@ -125,7 +147,8 @@ class PoModel extends BaseModel {
         compStatus: string | null;
         grNo: string | null;
       };
-      const count = source.clone().with('PoHeader', headers).select(db.raw('COUNT_BIG(*) AS totalRecord'));
+      const count = headers.clone().from(source.clone().select('t1.PO_NO').as('matched'))
+        .select(db.raw('COUNT_BIG(*) AS totalRecord'));
       const [rows, counts] = await Promise.all([
         this.queryDocumentList<PoRow>(list.offset((page - 1) * limit).limit(limit), signal),
         unpaged ? [] : this.queryDocumentList<{ totalRecord: number | string }>(count, signal),
@@ -411,36 +434,7 @@ class PoModel extends BaseModel {
       throw error;
     } 
   }
-
-  static async countSummaryPo(companyId: companyIdType) : Promise<ISummaryCount> {
-    try {
-      const db      = this.db;
-      const builder = db.raw(`
-        SELECT
-          COUNT(DISTINCT CASE WHEN CAST(created_at AS date) = CAST(GETDATE() AS date) THEN CONCAT(PO_NO, '|', PO_TYPE) END) AS today,
-          COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -7, GETDATE()) AS date) THEN CONCAT(PO_NO, '|', PO_TYPE) END) AS last7Days,
-          COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -30, GETDATE()) AS date) THEN CONCAT(PO_NO, '|', PO_TYPE) END) AS last30Days
-        FROM ??
-        WHERE COMPANY_ID = ? 
-          AND is_success = 1
-          AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
-          AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1));   
-      `, [this.TB_PO, companyId]);
-
-      const result = await this.query(builder);
-        
-      return result as ISummaryCount;
-    } catch (error: unknown) { 
-      logger.error(`Error in countSummaryPo: ${error}`);
-      return {
-        today: 0, 
-        last7Days:0,
-        last30Days:0
-      } as ISummaryCount;
-    } 
-  }
   
-
 }
 
 export default PoModel;

@@ -50,11 +50,12 @@ export interface ISummaryCount {
   today: number;
   last7Days: number;
   last30Days: number;
+  typeDoc: docCodeTypes;
 }
 
-export interface ISummaryCountRes{
-  PO: ISummaryCount,
-  DO: ISummaryCount,
-  STO: ISummaryCount,
-  ASN: ISummaryCount,
+export interface ISummaryVolume {
+  uploadDate: Date | string;
+  totalDoc: number;
+  typeDoc: docCodeTypes;
 }
+ 

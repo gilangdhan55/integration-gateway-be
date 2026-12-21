@@ -43,6 +43,9 @@ export type LoadDoPayload = z.infer<typeof loadDoSchemePayload>;
 
 export const loadPoSchemePayload = z.object({
   ...loadDoSchemePayload.shape,
+  search: loadDoSchemePayload.shape.search.nullable(),
+  dateFrom: loadDoSchemePayload.shape.dateFrom.nullable(),
+  dateTo: loadDoSchemePayload.shape.dateTo.nullable(),
   sortBy: z.enum([...loadDocSchemePayload.shape.sortBy.unwrap().options, 'delDate']).default('created_at'),
 }).refine(hasSafePaginationOffset, paginationOffsetError);
 

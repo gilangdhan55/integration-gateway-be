@@ -2,7 +2,7 @@ import express from "express";
 import authRoutes from "./auth.js"; 
 import poRoutes from "./po.js";
 import swaggerUi from 'swagger-ui-express';
-import MasterController from '../../controller/api/master.js';
+import MasterController from '../../controller/api/masterController.js';
 import swaggerDocument from '../../../swagger-output.json' with { type: 'json' };
 import doRoutes from "./do.js";
 import stoRoutes from "./sto.js";
@@ -20,6 +20,7 @@ routesApiv1.use("/sto", stoRoutes);
 routesApiv1.use("/asn", asnRoutes);
 routesApiv1.use("/combine", combineRoute);
 routesApiv1.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
-routesApiv1.get("/statistics/summary", authenticate, MasterController.summaryDocuments);
+routesApiv1.get("/sfrp/summary", authenticate, MasterController.summaryDocuments);
+routesApiv1.get("/sfrp/volume", authenticate, MasterController.volumeSummary);
   
 export default routesApiv1;

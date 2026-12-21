@@ -2,7 +2,7 @@ import BaseModel from './baseModel.js';
 import logger from '../../config/logger.js';
 import type { LoadDoPayload } from '../../schemas/global.schema.js';
 import type { DoDetailItem, DoDocument, DoDocumentRow, IAffectedInsertDoLocal, IDoColdspace, IDOlocalKeyDelete, IDoValidationDoc, ILoadDoDocuments, ILocalDo, DoType } from '../../types/do.js';
-import { companyDbType, companyIdType, docUploadPayload, ISummaryCount, trkTypeDocType } from '../../types/base.js';
+import { companyDbType, companyIdType, docUploadPayload, trkTypeDocType } from '../../types/base.js';
 import { AppError } from '../../utils/AppError.js';
 import { execDo } from '../../helper/db-helper.js';
 
@@ -597,34 +597,7 @@ class DoModel extends BaseModel {
     }));
   }
 
-  static async countSummaryDo(companyId: companyIdType) : Promise<ISummaryCount> {
-    try {
-      const db      = this.db;
-      const builder = db.raw(`
-        SELECT
-            COUNT(DISTINCT CASE WHEN CAST(created_at AS date) = CAST(GETDATE() AS date) THEN CONCAT(DO_NO, '|', ORDER_TYPE) END) AS today,
-            COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -7, GETDATE()) AS date) THEN CONCAT(DO_NO, '|', ORDER_TYPE) END) AS last7Days,
-            COUNT(DISTINCT CASE WHEN created_at >= CAST(DATEADD(day, -30, GETDATE()) AS date) THEN CONCAT(DO_NO, '|', ORDER_TYPE) END) AS last30Days
-        FROM ??
-        WHERE COMPANY_ID = ?
-          AND is_cancel = 0
-          AND is_success = 1
-          AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)   
-          AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)); 
-      `, [this.TB_DO, companyId]);
-
-      const result = await this.query(builder);
-        
-      return result as ISummaryCount;
-    } catch (error: unknown) { 
-      logger.error(`Error in countSummaryDo: ${error}`);
-      return {
-        today: 0, 
-        last7Days:0,
-        last30Days:0
-      } as ISummaryCount;
-    } 
-  }
+   
 }
 
 export default DoModel;
