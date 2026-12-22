@@ -3,7 +3,7 @@ import PoModel from "../models/api/poModel.js";
 import BaseService from './BaseService.js';
 import { poDataSchemas } from "../schemas/po.schema.js";
 import type { LoadPoPayload } from "../schemas/global.schema.js";
-import { companyDbType, companyIdType, docCodeTypes, docUploadPayload, IdocNumValidationResult, trkTypInbound } from "../types/base.js";
+import { typedbName, typeCompany, docCodeTypes, docUploadPayload, IdocNumValidationResult, trkTypInbound } from "../types/base.js";
 import {   ILocalPo, IPoColdspace, IPOlocalKeyDelete, IPoUpload, IPoValidationDoc, IResDetailItems } from "../types/po.js";
 import { AppError } from "../utils/AppError.js";
 import ItemModel from "../models/api/ItemModel.js"; 
@@ -168,7 +168,7 @@ class PoService extends BaseService {
 
   private async checkLocalPo(
     data: IPoValidationDoc[],
-    company: companyIdType,    
+    company: typeCompany,    
     docRequired: (string|Number)[]
   ): Promise<IdocNumValidationResult[] | undefined> {
     const docNums: Array<string | number> = [
@@ -245,8 +245,8 @@ class PoService extends BaseService {
 
   private async checkSkuUpdate(
     poData: IPoColdspace[],
-    companyId: companyIdType,
-    company: companyDbType,
+    companyId: typeCompany,
+    company: typedbName,
   ): Promise<boolean | undefined> {
     const skuPo = [...new Set(poData.map((item: IPoColdspace) => item.SKU))];
 
@@ -273,7 +273,7 @@ class PoService extends BaseService {
     folderPath: string,
     userId: string, 
     numberLog: (string | number)[],
-    company: companyIdType
+    company: typeCompany
   }) {
     const {data, fileNames, respon, userId, folderPath, numberLog, company} = input;
  

@@ -2,7 +2,7 @@ import BaseModel from './baseModel.js';
 import logger from '../../config/logger.js';
 import type { LoadDoPayload } from '../../schemas/global.schema.js';
 import type { DoDetailItem, DoDocument, DoDocumentRow, IAffectedInsertDoLocal, IDoColdspace, IDOlocalKeyDelete, IDoValidationDoc, ILoadDoDocuments, ILocalDo, DoType } from '../../types/do.js';
-import { companyDbType, companyIdType, docUploadPayload, trkTypeDocType } from '../../types/base.js';
+import { typedbName, typeCompany, docUploadPayload, trkTypeDocType } from '../../types/base.js';
 import { AppError } from '../../utils/AppError.js';
 import { execDo } from '../../helper/db-helper.js';
 
@@ -191,7 +191,7 @@ class DoModel extends BaseModel {
   }
 
   static async checkExistDoItemSap( 
-    company: companyDbType, 
+    company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null
@@ -236,7 +236,7 @@ class DoModel extends BaseModel {
   }
 
   static async checkExistDoItSap( 
-    company: companyDbType, 
+    company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null
@@ -285,7 +285,7 @@ class DoModel extends BaseModel {
   }
 
   static async checkExistProd( 
-    company: companyDbType, 
+    company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null, 
@@ -333,7 +333,7 @@ class DoModel extends BaseModel {
 
   static async getDoDataSap(
     trkType: trkTypeDocType,
-    company: companyDbType, 
+    company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null
@@ -359,7 +359,7 @@ class DoModel extends BaseModel {
     docNums: Array<string | number>, 
     trkType: DoType[],
     series: Array<string>,
-    company: companyIdType
+    company: typeCompany
   ) : Promise<ILocalDo[]> {  
     const db = this.db;  
 
@@ -382,7 +382,7 @@ class DoModel extends BaseModel {
     return result as ILocalDo[];
   }
 
-  static async deleteDoLocal(input: IDOlocalKeyDelete[], company: companyIdType) {
+  static async deleteDoLocal(input: IDOlocalKeyDelete[], company: typeCompany) {
     try {
       if (!input?.length) return 0;
       return await this.db(this.TB_DO)

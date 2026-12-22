@@ -9,10 +9,13 @@ import stoRoutes from "./sto.js";
 import asnRoutes from "./asn.js";
 import combineRoute from "./combine.js";
 import { authenticate } from "../../middleware/authenticate.js";
+import sseRoutes from "./sse.js";
 
 const routesApiv1 = express.Router(); 
  
+routesApiv1.use("/sse", sseRoutes);
 routesApiv1.use("/auth", authRoutes);
+routesApiv1.use("/company", authRoutes);
 routesApiv1.use("/documents/:type", MasterController.documentsLoadType);
 routesApiv1.use("/po", poRoutes);
 routesApiv1.use("/do", doRoutes);
@@ -22,5 +25,6 @@ routesApiv1.use("/combine", combineRoute);
 routesApiv1.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 routesApiv1.get("/sfrp/summary", authenticate, MasterController.summaryDocuments);
 routesApiv1.get("/sfrp/volume", authenticate, MasterController.volumeSummary);
+routesApiv1.get("/sfrp/document-status", authenticate, MasterController.documentStatus);
   
 export default routesApiv1;

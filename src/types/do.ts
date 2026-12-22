@@ -1,4 +1,4 @@
-import type { companyDbType, companyIdType, operatorExec, statusDoc, trkTypeOutbond, typeCompCode } from "./base.js";
+import type { typedbName, typeCompany, operatorExec, statusDoc, trkTypeOutbond, typeCompCode } from "./base.js";
 
 export type DoType = 'ITEM' | 'BUND' | 'SMPL' | 'LSTG' | 'RPLC' | 'PROD';
 
@@ -110,7 +110,7 @@ export interface ILocalDo {
   ORDER_TYPE: trkTypeOutbond;
   LINE_NO: number;
   SKU: string;
-  COMPANY_ID: companyIdType;
+  COMPANY_ID: typeCompany;
   QTY: number;
   ismatch: null | number;
   jo_status: null | number;
@@ -130,7 +130,7 @@ export interface IDOlocalKeyDelete {
   DO_NO: number; 
   ORDER_TYPE: DoType;
   COMP_CODE: number;
-  COMPANY_ID: companyIdType;
+  COMPANY_ID: typeCompany;
 } 
 
 export interface IDoUpload extends IDoColdspace {
@@ -139,7 +139,7 @@ export interface IDoUpload extends IDoColdspace {
   status?: number;
   path_file?: string;
   created_by?: string; 
-  COMPANY_ID:companyIdType;
+  COMPANY_ID:typeCompany;
 }
 
 export interface IAffectedInsertDoLocal {
@@ -149,12 +149,12 @@ export interface IAffectedInsertDoLocal {
   DO_DATE: string;
   SITE: string;
   SKU: string; 
-  COMPANY_ID: companyIdType;
+  COMPANY_ID: typeCompany;
 }
 
 
 export type doValidationDoc = ( 
-  company: companyDbType, 
+  company: typedbName, 
   operator:  operatorExec, 
   docNum : string,  
   docNumTo: string | null

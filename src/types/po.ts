@@ -1,4 +1,4 @@
-import { companyIdType, trkTypInbound } from "./base.js";
+import { typeCompany, trkTypInbound } from "./base.js";
 
 export interface PoDocument {
   docNum: string;
@@ -66,7 +66,7 @@ export interface ILocalPo {
   PO_NO: number;
   LINE_NO: number;
   SKU: string;
-  COMPANY_ID: companyIdType;
+  COMPANY_ID: typeCompany;
   QTY: number;
   ismatch: null | number;
   jo_status: null | number;
@@ -102,7 +102,7 @@ export interface IPoUpload extends IPoColdspace {
   status?: number;
   path_file?: string;
   created_by?: string; 
-  COMPANY_ID:companyIdType;
+  COMPANY_ID:typeCompany;
 }
  
 export type GroupedPo = Record<string, Record<string, IPoColdspace[]>>;
@@ -119,13 +119,13 @@ export interface IAffectedInsertPoLocal {
   vendor: string;
   SKU: string;
   SKU_1: string;
-  COMPANY_ID: companyIdType;
+  COMPANY_ID: typeCompany;
 }
 
 export interface IPOlocalKeyDelete {
   PO_NO: number; 
   PO_TYPE: string;
   COMP_CODE: number;
-  COMPANY_ID: companyIdType;
+  COMPANY_ID: typeCompany;
 } 
  

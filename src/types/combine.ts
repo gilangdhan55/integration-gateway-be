@@ -1,6 +1,6 @@
 import { CombineDetailPayload } from "../schemas/global.schema.js";
 import {   IAsnValidationDoc } from "./asn.js";
-import { companyDbType, operatorExec } from "./base.js";
+import { typedbName, operatorExec } from "./base.js";
 import { IDoValidationDoc } from "./do.js";
 
 type CombineStatus        = 'Posted Sap' | 'DN Arrived' | 'Waiting DN';
@@ -42,7 +42,7 @@ export interface ILoadCombineDocuments {
 }
 
 export type combineValidationDocAsn = ( 
-  company: companyDbType, 
+  company: typedbName, 
   operator:  operatorExec, 
   docNum : string,  
   docNumTo: string | null,
@@ -50,7 +50,7 @@ export type combineValidationDocAsn = (
 ) => Promise<IAsnValidationDoc[] | undefined>;
 
 export type combineValidationDocDo = ( 
-  company: companyDbType, 
+  company: typedbName, 
   operator:  operatorExec, 
   docNum : string,  
   docNumTo: string | null,

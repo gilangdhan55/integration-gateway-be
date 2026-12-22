@@ -82,12 +82,14 @@ export const hitProsesGrProdSap = async ({ docNum }: docUploadPayload) => {
     const { data, status } = await axios.get(
       `http://103.169.73.35:31008/production/${encodeURIComponent(docNum)}`
     );
- 
-    console.log(data)
+  
     if (hasNoItems(data)) throw noItems;
     if (data === false || data?.status === false || data?.success === false) {
       if(data.message) {
         throw new AppError(data.message, 502);
+      }
+      if(typeof data.error === 'string'){ 
+        throw new AppError(data.error, 502);
       }
       throw new AppError(`SAP gagal memproses GR untuk PRODUKSI ${docNum}. Periksa status GR sebelum mencoba lagi.`, 502);
     }

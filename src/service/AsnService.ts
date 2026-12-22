@@ -5,7 +5,7 @@ import AsnModel from '../models/api/asnModel.js';
 import { asnDataSchemas } from '../schemas/asn.schema.js';
 import type { LoadAsnPayload } from '../schemas/global.schema.js';
 import type { asnTypesDoc, asnValidationDoc, IAsnColdspace, IAsnlocalKeyDelete, IAsnUpload, IAsnValidationDoc, ILoadAsnDocuments, ILocalAsn } from '../types/asn.js';
-import { companyIdType, docCodeTypes, docUploadPayload, trkTypeOutbond } from '../types/base.js';
+import { typeCompany, docCodeTypes, docUploadPayload, trkTypeOutbond } from '../types/base.js';
 import { IFileName, IResulUploadFIle } from '../types/ftp.js';
 import { IdocNumValidationResult } from '../types/base.js';
 import { AppError } from '../utils/AppError.js';
@@ -62,7 +62,7 @@ class AsnService extends BaseService {
 
   private async checkLocalAsn(
     data: IAsnValidationDoc[],
-    company: companyIdType,
+    company: typeCompany,
     docRequired: (string|Number)[]
   ): Promise<IdocNumValidationResult[] | undefined> {
     const docNums: Array<string | number> = [
@@ -259,7 +259,7 @@ class AsnService extends BaseService {
     folderPath: string,
     userId: string, 
     numberLog: (string | number)[],
-    company: companyIdType
+    company: typeCompany
   }) {
     const {data, fileNames, respon, userId, folderPath, numberLog, company} = input;
  

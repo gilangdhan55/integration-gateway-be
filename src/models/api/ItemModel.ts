@@ -1,5 +1,5 @@
 import logger from '../../config/logger.js';
-import { companyDbType } from '../../types/base.js';
+import { typedbName } from '../../types/base.js';
 import { IItemSap } from '../../types/item.js';
 import BaseModel from './baseModel.js';  
   
@@ -7,7 +7,7 @@ class ItemModel extends BaseModel {
 
   static async getProductSap(
     sku: string[], 
-    company: companyDbType
+    company: typedbName
   ) : Promise<IItemSap[]> { 
     try {
       const db  = this.db; 

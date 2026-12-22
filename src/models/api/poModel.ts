@@ -1,14 +1,14 @@
 import BaseModel from './baseModel.js'; 
 import logger from '../../config/logger.js'; 
 import { HeaderPoDocument, IAffectedInsertPoLocal, IDetailItem, ILoadPoDocuments, ILocalPo, IPoColdspace, IPOlocalKeyDelete, IPoValidationDoc, PoDocument } from '../../types/po.js';
-import { companyIdType, companyDbType, docUploadPayload } from '../../types/base.js'; 
+import { typeCompany, typedbName, docUploadPayload } from '../../types/base.js'; 
 import type { LoadPoPayload } from '../../schemas/global.schema.js';
 
 const documentDateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok' });
 
 class PoModel extends BaseModel {
   
-  static async loadListPo(options: LoadPoPayload, dbSap: companyDbType, signal?: AbortSignal): Promise<ILoadPoDocuments | undefined> {
+  static async loadListPo(options: LoadPoPayload, dbSap: typedbName, signal?: AbortSignal): Promise<ILoadPoDocuments | undefined> {
     try {
       const db = this.db;
       const { companyId, page = 1, limit = 10 } = options;
@@ -19,10 +19,8 @@ class PoModel extends BaseModel {
       const dateTo        = options.dateTo ?? documentDateFormat.format(today);
       const search        = options.search?.trim() ?? '';
       const useDateRange  = search.length < 4 || options.dateFrom != null || options.dateTo != null;
-
-      const dateFilter = useDateRange
-        ? 'AND t1.created_at >= CAST(? AS DATE) AND t1.created_at < DATEADD(day, 1, CAST(? AS DATE))'
-        : '';
+      console.log(options)
+      const dateFilter  = useDateRange ? 'AND t1.created_at >= CAST(? AS DATE) AND t1.created_at < DATEADD(day, 1, CAST(? AS DATE))' : '';
       const dateBindings = useDateRange ? [dateFrom, dateTo] : [];
 
       const headers = db.with('Src', db.raw(`
@@ -170,7 +168,7 @@ class PoModel extends BaseModel {
   }
 
   static async checkExistDocSap( 
-    company: companyDbType, 
+    company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null
@@ -211,7 +209,7 @@ class PoModel extends BaseModel {
 
   static async getPoDataSap(
     condition: string, 
-    company: companyDbType
+    company: typedbName
   ) : Promise<IPoColdspace[]|undefined> {
     try { 
       const result = await this.db.raw(`
@@ -231,7 +229,7 @@ class PoModel extends BaseModel {
 
   static async getLocalPoData(
     docNums: Array<string | number>, 
-    company: companyIdType
+    company: typeCompany
   ) : Promise<ILocalPo[]> {  
     const db = this.db;  
 
@@ -269,7 +267,7 @@ class PoModel extends BaseModel {
     } 
   }
 
-  static async deletePoLocal(input: IPOlocalKeyDelete[], company: companyIdType) {
+  static async deletePoLocal(input: IPOlocalKeyDelete[], company: typeCompany) {
     try {
       if (!input?.length) return 0;
       return await this.db(this.TB_PO)

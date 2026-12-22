@@ -5,7 +5,7 @@ import { dbName } from '../../helper/app-helper.js';
 import type { LoadAsnPayload } from '../../schemas/global.schema.js';
 import type { AsnDocument, asnTypesDoc, IAffectedInsertAsnLocal, IAsnColdspace, IAsnlocalKeyDelete, IAsnValidationDoc, ILoadAsnDocuments, ILocalAsn } from '../../types/asn.js';
 import logger from '../../config/logger.js';
-import { companyDbType, companyIdType, trkTypeDocType } from '../../types/base.js';
+import { typedbName, typeCompany, trkTypeDocType } from '../../types/base.js';
 import { execDo } from '../../helper/db-helper.js';
 import { AppError } from '../../utils/AppError.js';
 
@@ -287,7 +287,7 @@ class AsnModel extends BaseModel {
   }
 
   static async checkExistRrSap( 
-    company: companyDbType, 
+    company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null
@@ -327,7 +327,7 @@ class AsnModel extends BaseModel {
   }
   
   static async checkExistRplcSap( 
-    company: companyDbType, 
+    company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null
@@ -369,7 +369,7 @@ class AsnModel extends BaseModel {
 
   
   static async checkExistProd( 
-    company: companyDbType, 
+    company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null,
@@ -433,7 +433,7 @@ class AsnModel extends BaseModel {
     docNums: Array<string | number>, 
     trkType: asnTypesDoc[],
     series: Array<string>,
-    company: companyIdType
+    company: typeCompany
   ) : Promise<ILocalAsn[]> {  
     const db = this.db;  
 
@@ -470,7 +470,7 @@ class AsnModel extends BaseModel {
 
   static async getAsnDataSap(
     trkType: trkTypeDocType,
-    company: companyDbType, 
+    company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null
@@ -494,7 +494,7 @@ class AsnModel extends BaseModel {
 
   static async deleteAsnLocal(
     input: IAsnlocalKeyDelete[], 
-    company: companyIdType
+    company: typeCompany
   ) {
     try {
       if (!input?.length) return 0;

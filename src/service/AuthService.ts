@@ -5,7 +5,7 @@ import {env} from "../config/env.js";
 import { LoginPayload } from "../schemas/auth.schema.js";
 import { AccessTokenPayload, ISessionUser, LoginResult, RefreshTokenResult } from "../types/auth.js";
 import type { AuthenticatedUser } from "../types/auth.js";
-import type { companyIdType } from "../types/base.js";
+import type { typeCompany } from "../types/base.js";
 import authModel from "../models/api/auth.js";
 import {
   createHash,
@@ -90,7 +90,7 @@ class AuthService {
 
   async refresh(
     currentRefreshToken: string | undefined,
-    change?: { companyId: companyIdType; auth: AuthenticatedUser },
+    change?: { companyId: typeCompany; auth: AuthenticatedUser },
   ): Promise<RefreshTokenResult> {
     if (!currentRefreshToken) {
       throw new AppError(

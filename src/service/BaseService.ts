@@ -1,4 +1,7 @@
 import {env}  from "../config/env.js";
+import { toArray } from "../helper/app-helper.js";
+import baseModel from "../models/api/baseModel.js";
+import { ICompany, ICompanyClient } from "../types/base.js";
 
 class BaseService {  
   protected LOCAL_INBOX_PO  = env.LOCAL_INBOX_PO;
@@ -15,6 +18,18 @@ class BaseService {
 
   protected allowedSave:Array<string>  = ['tsap3_id', 'wms_id'];
 
-}
+  async companyList() : Promise<ICompanyClient[]> {
+    const result = await baseModel.getCompany();
+    
+    const companys = Array.isArray(result) ? result.map((item: ICompany) => ({ 
+      companyId: item.companyId,
+      name: item.name,
+    })) : toArray(result).map(({ companyId, name }: ICompany) => ({ companyId, name }));
+    
+    return companys as ICompanyClient[];
+  }
 
+}
+ 
 export default BaseService;
+export const baseService = new BaseService();

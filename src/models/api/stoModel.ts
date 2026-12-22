@@ -2,7 +2,7 @@ import BaseModel from './baseModel.js';
 import logger from '../../config/logger.js';
 import type { LoadStoPayload } from '../../schemas/global.schema.js';
 import type { HeaderStoDocument, IAffectedInsertStoLocal, ILoadStoDocuments, ILocalSto, IStoColdspace, IStolocalKeyDelete, IStoValidationDoc, StoDetailBatch, StoDetailItem, StoDocument } from '../../types/sto.js';
-import { companyDbType, companyIdType, docUploadPayload, trkTypeDocType } from '../../types/base.js';
+import { typedbName, typeCompany, docUploadPayload, trkTypeDocType } from '../../types/base.js';
 import { execDo } from '../../helper/db-helper.js';
 import { AppError } from '../../utils/AppError.js';
 
@@ -76,7 +76,7 @@ class StoModel extends BaseModel {
   }
   
   static async checkExistDocSap( 
-    company: companyDbType, 
+    company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null
@@ -119,7 +119,7 @@ class StoModel extends BaseModel {
     docNums: Array<string | number>, 
     trkType: Array<'NORMAL'|'N-TY'>,
     series: Array<string>,
-    company: companyIdType
+    company: typeCompany
   ) : Promise<ILocalSto[]> {  
     const db = this.db;  
 
@@ -171,7 +171,7 @@ class StoModel extends BaseModel {
 
   static async getStoDataSap(
     trkType: trkTypeDocType,
-    company: companyDbType, 
+    company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null
@@ -214,7 +214,7 @@ class StoModel extends BaseModel {
 
   static async deleteStoLocal(
     input: IStolocalKeyDelete[], 
-    company: companyIdType
+    company: typeCompany
   ) {
     try {
       if (!input?.length) return 0;
@@ -292,7 +292,7 @@ class StoModel extends BaseModel {
     }
   }
 
-  private static stoHeaders(companyId: companyIdType) {
+  private static stoHeaders(companyId: typeCompany) {
     const db = this.db;
     return db.from(db.raw('?? AS t1 WITH (NOLOCK)', [this.TB_STO]))
       .select([

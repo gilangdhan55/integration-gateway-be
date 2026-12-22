@@ -1,17 +1,17 @@
 
-import type { companyIdType } from "./base.js";
+import type { typeCompany } from "./base.js";
 
 export interface LoginPayload {
   username: string;
   password: string;
   remember: boolean;
-  companyId: companyIdType;
+  companyId: typeCompany;
 }
 
 export interface ActiveSession {
   id: string;
   userId: number;
-  companyId: companyIdType | null;
+  companyId: typeCompany | null;
 }
 
 export interface IUser {
@@ -31,7 +31,7 @@ export interface IUserLocation {
 export interface ISessionUser { 
   id: string;
   userId: number;
-  companyId: companyIdType;
+  companyId: typeCompany;
   username: string;
   refreshTokenHash: string;
   userAgent: string | null;
@@ -43,19 +43,19 @@ export interface ISessionUser {
 export interface AccessTokenPayload {
   sub: number;
   username: string;
-  companyId: companyIdType;
+  companyId: typeCompany;
   sessionId: string; 
 }
  
 export interface AuthenticatedUser {
   userId: number;
   username: string;
-  companyId: companyIdType;
+  companyId: typeCompany;
   sessionId: string;
 }
 
 export interface LoginResult {
-  companyId: companyIdType;
+  companyId: typeCompany;
   accessToken: string;
   refreshToken: string;
   expiresIn: number; 
@@ -73,11 +73,11 @@ export interface IActiveUserSession {
   userId: number;
   rememberMe: boolean;
   expiresAt: Date;
-  companyId: companyIdType | null;
+  companyId: typeCompany | null;
 }
 
 export interface RefreshTokenResult {
-  companyId: companyIdType;
+  companyId: typeCompany;
   accessToken: string;
   refreshToken: string;
   expiresIn: number;

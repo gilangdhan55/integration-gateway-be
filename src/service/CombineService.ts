@@ -5,7 +5,7 @@ import CombineModel from '../models/api/combineModel.js';
 import DoModel from '../models/api/doModel.js';
 import type { CombineDetailPayload, LoadCombinePayload } from '../schemas/global.schema.js';
 import { IAsnValidationDoc, ILocalAsn } from '../types/asn.js';
-import { companyIdType, docCodeTypes, docUploadPayload } from '../types/base.js';
+import { typeCompany, docCodeTypes, docUploadPayload } from '../types/base.js';
 import type { combineDetailItemDn, combineValidationDocAsn, combineValidationDocDo, IDetailCombine, ILoadCombineDocuments } from '../types/combine.js'; 
 import { IDoValidationDoc, ILocalDo } from '../types/do.js';
 import { IdocNumValidationResult } from '../types/base.js';
@@ -112,7 +112,7 @@ class CombineService extends BaseService {
 
   private async checkLocal(
     { resultAsn, resultDo }: { resultAsn: IAsnValidationDoc[], resultDo: IDoValidationDoc[] },
-    company: companyIdType,
+    company: typeCompany,
     docRequired: (string | number)[]
   ): Promise<IdocNumValidationResult[]> {
     const asnNums = resultAsn.map(row => row.ASN_DOC_NO);

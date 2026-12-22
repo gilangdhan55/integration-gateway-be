@@ -4,13 +4,15 @@ import path from 'path';
 import fs from 'fs'
 import type { JwtPayload } from "jsonwebtoken";
 import type { ZodError } from "zod";
-import { companyIdType, companyDbType, IExecVariable} from "../types/base.js";
+import { typeCompany, typedbName, IExecVariable} from "../types/base.js";
 import { env } from '../config/env.js';
 import logger from "../config/logger.js";
 import print from './console.js';
 import { AppError } from "../utils/AppError.js";
 
 const { PATH_FILE_ROOT } = env;
+ 
+export const toArray = <T>(v: T | T[] | null | undefined): T[] => Array.isArray(v) ? v : v == null ? [] : [v];
 
 export const sleep = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -213,7 +215,7 @@ export function isValidNumericCommaString(input : string) : boolean {
   return parts.every(p => /^\d+$/.test(p));
 }
 
-type CompanyDbMap = Record<companyIdType, companyDbType>;
+type CompanyDbMap = Record<typeCompany, typedbName>;
  
 export const dbName: CompanyDbMap = {
   pandurasa_id: "pandurasa_live",

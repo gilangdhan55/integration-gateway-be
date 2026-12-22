@@ -3,7 +3,7 @@ import BaseModel from './baseModel.js';
 import logger from '../../config/logger.js';
 
 import type { ActiveSession, IActiveUserSession, ISessionUser, IUser, IUserLocation } from '../../types/auth.js';
-import type { companyIdType } from '../../types/base.js';
+import type { typeCompany } from '../../types/base.js';
 import { Knex } from 'knex';
 import { getToday } from '../../helper/date-helper.js';
 
@@ -224,7 +224,7 @@ class AuthModel extends BaseModel {
     sessionId: string,
     currentTokenHash: string,
     newTokenHash: string,
-    companyId: companyIdType,
+    companyId: typeCompany,
     trx: Knex.Transaction,
   ): Promise<number> {
     try {

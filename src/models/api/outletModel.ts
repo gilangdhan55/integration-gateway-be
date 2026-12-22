@@ -1,12 +1,12 @@
 import logger from '../../config/logger.js';
-import { companyDbType } from '../../types/base.js';
+import { typedbName } from '../../types/base.js';
 import { IOutletSap } from '../../types/outlet.js';
 import BaseModel from './baseModel.js';  
   
 class OutletModel extends BaseModel {
 
   static async getOutletSap(
-    company: companyDbType, 
+    company: typedbName, 
     SITE?: string | string[] | null, 
     OUTLETID?: string | string[] | null
   ) : Promise<IOutletSap[]> {

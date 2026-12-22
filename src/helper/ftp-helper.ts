@@ -8,7 +8,7 @@ import { env } from '../config/env.js';
 import { uploadFile } from "../vendor/ftp/upload.js";
 import logger from "../config/logger.js";
 import { GroupPoByOrderTypeResult, IPoColdspace } from "../types/po.js";
-import { companyIdType } from "../types/base.js";
+import { typeCompany } from "../types/base.js";
 import { IOutletSap } from "../types/outlet.js";
 import { GroupDoByOrderTypeResult, IDoColdspace } from "../types/do.js";
 import { GroupStoByOrderTypeResult, IStoColdspace } from "../types/sto.js";
@@ -23,7 +23,7 @@ export async function saveFiles(
   txtFiles: Record<string, string>,
   respon: IResulUploadFIle[],
   remoteFolder: string,
-  companyId: companyIdType,
+  companyId: typeCompany,
   docNo?: string | number,
   needNumber: boolean = false, 
   updated: boolean = false,
@@ -127,7 +127,7 @@ export const mappingTxtOutlet = (data: IOutletSap[], kode: string) : string => {
   }).join('\n'); 
 }
 
-export const mappingTxtPO = (data: IPoColdspace[], kode: string, company: companyIdType) : string => {
+export const mappingTxtPO = (data: IPoColdspace[], kode: string, company: typeCompany) : string => {
   return data.filter((item: IPoColdspace) => Number(item.COMP_CODE) ===  Number(kode)).map((item: IPoColdspace) => {  
     const {  PO_NO, PO_TYPE, PO_DATE, PO_DEL, VENDOR, SKU, SKU_1, COMP_CODE, VNAME, LINE_NO, DESC, QTY, FIELD10, LOT, WERKS, POREQ, ExpDate,QTY_KG,
     } = item;  
@@ -136,7 +136,7 @@ export const mappingTxtPO = (data: IPoColdspace[], kode: string, company: compan
   }).join('\n'); 
 }
 
-export const mappingTxtDO = async (data: IDoColdspace[], kode: string, company: companyIdType) : Promise<string> => {
+export const mappingTxtDO = async (data: IDoColdspace[], kode: string, company: typeCompany) : Promise<string> => {
   const filteredData = data.filter((item: IDoColdspace) => Number(item.COMP_CODE) === Number(kode));
 
   const mappedData = await Promise.all(
@@ -158,7 +158,7 @@ export const mappingTxtDO = async (data: IDoColdspace[], kode: string, company: 
   return mappedData.join('\n');
 }
 
-export const mappingTxtSTO = (data: IStoColdspace[], kode: string, cycleCount: number, company: companyIdType) : string => {
+export const mappingTxtSTO = (data: IStoColdspace[], kode: string, cycleCount: number, company: typeCompany) : string => {
   return data.filter((item: IStoColdspace) => Number(item.COMP_CODE) ===  Number(kode)).map((item: IStoColdspace) => {  
       const {STO_NO,STO_DATE,DEL_DATE,COMP_CODE_SUPP, COMP_CODE_SUPP_DESC, COMP_CODE_RCV, COMP_CODE_RCV_DESC, LINE_NO, SKU, SKU_DESC, QTY, UOM, SKU_QUALITY, LOT, GENCOMM} = item;  
       
@@ -168,7 +168,7 @@ export const mappingTxtSTO = (data: IStoColdspace[], kode: string, cycleCount: n
   }).join('\n'); 
 }
 
-export const mappingTxtAsn = (data: IAsnColdspace[], kode: string, company: companyIdType) : string => {
+export const mappingTxtAsn = (data: IAsnColdspace[], kode: string, company: typeCompany) : string => {
   return data.filter((item: IAsnColdspace) => Number(item.COMP_CODE) ===  Number(kode)).map((item: IAsnColdspace) => {  
     const {ASN_DOC_NO,COMP_CODE,ASN_TYPE,ASN_DATE,SKU,ETA,SITE,SUP_SITE,LINE_NO,DESC,QTY,UOM,LOT,GENCOMM,CONSIGNEE_DESC, Reff_now} = item;  
     

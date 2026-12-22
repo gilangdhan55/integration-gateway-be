@@ -3,7 +3,7 @@ import { generateFileNameTxtSafe, groupStoByOrderType, mappingTxtSTO, saveFiles 
 import StoModel from '../models/api/stoModel.js';
 import type { LoadStoPayload } from '../schemas/global.schema.js';
 import { stoDataSchemas } from '../schemas/sto.schema.js';
-import { companyIdType, docCodeTypes, docUploadPayload, trkTypInbound } from '../types/base.js';
+import { typeCompany, docCodeTypes, docUploadPayload, trkTypInbound } from '../types/base.js';
 import { IFileName, IResulUploadFIle } from '../types/ftp.js';
 import { IdocNumValidationResult } from '../types/base.js';
 import type { ILoadStoDocuments, ILocalSto, IStoColdspace, IStolocalKeyDelete, IStoUpload, IStoValidationDoc, StoDocumentDetail, stoValidationDoc } from '../types/sto.js';
@@ -162,7 +162,7 @@ class StoService extends BaseService {
 
   private async checkLocalSto(
     data: IStoValidationDoc[],
-    company: companyIdType,    
+    company: typeCompany,    
     docRequired: (string|Number)[]
   ): Promise<IdocNumValidationResult[] | undefined> {
     const docNums: Array<string | number> = [
@@ -287,7 +287,7 @@ class StoService extends BaseService {
     folderPath: string,
     userId: string, 
     numberLog: (string | number)[],
-    company: companyIdType
+    company: typeCompany
   }) {
     const {data, fileNames, respon, userId, folderPath, numberLog, company} = input;
  

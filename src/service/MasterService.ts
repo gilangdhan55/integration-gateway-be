@@ -1,4 +1,4 @@
-import { companyIdType, docTypes, ISummaryCount, ISummaryVolume } from "../types/base.js";
+import { typeCompany, docTypes, IDocumentStatus, ISummaryCount, ISummaryVolume } from "../types/base.js";
 import masterModel from "../models/api/master.js"; 
 import baseModel from "../models/api/baseModel.js";
 
@@ -8,12 +8,23 @@ class MasterService {
     return masterModel.documentLoadType(docType);
   }
 
-  async documentSummary(companyId: companyIdType) : Promise<ISummaryCount[]> { 
+  async documentSummary(companyId: typeCompany) : Promise<ISummaryCount[]> { 
     return await baseModel.countSummaryDoc(companyId); 
   }
 
-  async volumeSummary(companyId: companyIdType) : Promise<ISummaryVolume[]> {  
+  async volumeSummary(companyId: typeCompany) : Promise<ISummaryVolume[]> {  
     return await baseModel.volumeSummary(companyId); 
+  }
+  
+  async documentStatus(companyId: typeCompany) : Promise<IDocumentStatus[]> {  
+    const result = await Promise.all([ 
+      await baseModel.documentDoStatus(companyId),
+      await baseModel.documentPoStatus(companyId),
+      await baseModel.documentStoStatus(companyId),
+      baseModel.documentAsnStatus(companyId),
+    ]);
+    
+    return result;
   }
   
 }

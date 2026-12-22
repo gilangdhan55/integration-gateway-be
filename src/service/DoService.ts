@@ -2,7 +2,7 @@ import DoModel from "../models/api/doModel.js";
 import BaseService from './BaseService.js'; 
 import type { LoadDoPayload } from "../schemas/global.schema.js";
 import { chunkArray, dbName, deleteFiles, execVariableFtp, getFUllPath } from "../helper/app-helper.js";
-import { companyDbType, companyIdType, docCodeTypes, docUploadPayload, trkTypeOutbond } from "../types/base.js";
+import { typedbName, typeCompany, docCodeTypes, docUploadPayload, trkTypeOutbond } from "../types/base.js";
 import { AppError } from "../utils/AppError.js";
 import { DoDocumentDetail, DoType, doValidationDoc, IDoColdspace, IDOlocalKeyDelete, IDoUpload, IDoValidationDoc, ILocalDo } from "../types/do.js";
 import { IdocNumValidationResult } from "../types/base.js"; 
@@ -192,7 +192,7 @@ class DoService extends BaseService {
 
   private async checkLocalDo(
     doData: IDoValidationDoc[],
-    company: companyIdType, 
+    company: typeCompany, 
     docRequired: (string|Number)[]
   ): Promise<IdocNumValidationResult[] | undefined> {
     const docNums: Array<string | number> = [
@@ -277,8 +277,8 @@ class DoService extends BaseService {
 
   private async checkSkuUpdate(
     doData: IDoColdspace[],
-    companyId: companyIdType,
-    company: companyDbType,
+    companyId: typeCompany,
+    company: typedbName,
   ): Promise<boolean | undefined> {
     const skuPo = [...new Set(doData.map((item: IDoColdspace) => item.SKU))];
 
@@ -301,8 +301,8 @@ class DoService extends BaseService {
 
   private async checkOutletUpdate(
     doData: IDoColdspace[],
-    companyId: companyIdType,
-    company: companyDbType,
+    companyId: typeCompany,
+    company: typedbName,
   ): Promise<boolean | undefined> {
     const outletDo          = this.uniqueOutlet(
       doData.filter(item => item.SITE !== 'VIRTUAL')
@@ -353,7 +353,7 @@ class DoService extends BaseService {
     folderPath: string,
     userId: string, 
     numberLog: (string | number)[],
-    company: companyIdType
+    company: typeCompany
   }) {
     const {data, fileNames, respon, userId, folderPath, numberLog, company} = input;
  

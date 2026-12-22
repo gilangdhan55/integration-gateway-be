@@ -1,4 +1,4 @@
-import { companyDbType, companyIdType, operatorExec } from "./base.js";
+import { typedbName, typeCompany, operatorExec } from "./base.js";
 
 export type asnTypesDoc = 'RPLC' | 'N-TY' | 'PROD';
 
@@ -64,7 +64,7 @@ export interface IAsnValidationDoc {
 }
  
 export type asnValidationDoc = ( 
-  company: companyDbType, 
+  company: typedbName, 
   operator:  operatorExec, 
   docNum : string,  
   docNumTo: string | null
@@ -110,7 +110,7 @@ export interface IAsnUpload extends IAsnColdspace {
   status?: number;
   path_file?: string;
   created_by?: string; 
-  COMPANY_ID:companyIdType;
+  COMPANY_ID:typeCompany;
 }
 
 export type GroupedAsn = Record<string, Record<string, IAsnColdspace[]>>;
@@ -124,7 +124,7 @@ export interface IAsnlocalKeyDelete {
   ASN_DOC_NO: number; 
   ASN_TYPE: asnTypesDoc;
   COMP_CODE: number;
-  COMPANY_ID: companyIdType;
+  COMPANY_ID: typeCompany;
 } 
 
 export interface IAffectedInsertAsnLocal {
@@ -134,5 +134,5 @@ export interface IAffectedInsertAsnLocal {
   ASN_DATE: string;
   SITE: string;
   SKU: string; 
-  COMPANY_ID: companyIdType;
+  COMPANY_ID: typeCompany;
 }

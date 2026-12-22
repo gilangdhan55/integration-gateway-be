@@ -5,6 +5,7 @@ import AuthService from "../../service/AuthService.js";
 import { env } from "../../config/env.js";
 import type { LoginResult } from "../../types/auth.js";
 import { AppError } from "../../utils/AppError.js";
+import { baseService } from "../../service/BaseService.js";
 
 class AuthController extends BaseController {
   private static instance: AuthController;
@@ -70,6 +71,20 @@ class AuthController extends BaseController {
       this.handleError(res, error);
     }
   };
+
+  companyList = async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await baseService.companyList();
+ 
+      this.sendResponse(res, {
+        message: "Success",
+        status: true,
+        data: result
+      });
+    } catch (error: unknown) {
+      this.handleError(res, error);
+    }
+  }
   
   changeCompany = async (req: Request, res: Response): Promise<void> => {
     try {

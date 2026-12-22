@@ -1,7 +1,7 @@
 import { env } from "../config/env.js";
 import { getFUllPath, setEnvPath, setEnvPathLocal } from "../helper/app-helper.js";
 import { generateFileNameMasterTxtSafe, mappingTxtOutlet, saveFiles } from "../helper/ftp-helper.js";
-import { companyIdType } from "../types/base.js";
+import { typeCompany } from "../types/base.js";
 import { IFileName, IResulUploadFIle } from "../types/ftp.js"; 
 import { IOutletSap } from "../types/outlet.js";
 
@@ -11,7 +11,7 @@ export class outletService {
 
   static async uploadOutlet(
     outlet: IOutletSap[], 
-    companyId: companyIdType,
+    companyId: typeCompany,
     folder?: string 
   ) : Promise<IResulUploadFIle[]> { 
 

@@ -1,4 +1,4 @@
-import { companyDbType, companyIdType, NeedDnGrStatus, operatorExec } from "./base.js";
+import { typedbName, typeCompany, NeedDnGrStatus, operatorExec } from "./base.js";
 
 export interface StoDocument {
   status: 'Waiting' | 'Failed' | 'Success';
@@ -70,7 +70,7 @@ export interface IStoValidationDoc {
 }
 
 export type stoValidationDoc = ( 
-  company: companyDbType, 
+  company: typedbName, 
   operator:  operatorExec, 
   docNum : string,  
   docNumTo: string | null
@@ -129,7 +129,7 @@ export type IStolocalKeyDelete = {
   STO_NO: number; 
   STO_TYPE: 'NORMAL' | 'N-TY';
   COMP_CODE: number;
-  COMPANY_ID: companyIdType;
+  COMPANY_ID: typeCompany;
 } 
 
 export interface IAffectedInsertStoLocal {
@@ -139,7 +139,7 @@ export interface IAffectedInsertStoLocal {
   STO_DATE: string;
   SERIES: string;
   SKU: string; 
-  COMPANY_ID: companyIdType;
+  COMPANY_ID: typeCompany;
 }
 
 export type GroupedSto = Record<string, Record<string, IStoColdspace[]>>;

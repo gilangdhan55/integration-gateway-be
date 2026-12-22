@@ -3,14 +3,26 @@ export type trkTypInbound   =  'ITEM' | 'N-STO' | 'PROD' | 'RPLC' | 'TY' | 'N-TY
 export type typeCompCode    = '1107' | '1108' | '1109' | '1110';
 export type docTypes        = 'do'|'sto'|'po'| 'asn';
 export type statusDoc       = 'Waiting' | 'Waiting Upload Sku' | 'Waiting Upload Outlet' | 'Failed' | 'Success';
-export type companyIdType   = 'pandurasa_id' | 'triboga_id' | 'tsap3_id' | 'wms_id';
-export type companyDbType   = 'pandurasa_live' | 'triboga' | 'tsap3' | 'wms_live'; 
+export type typeCompany   = 'pandurasa_id' | 'triboga_id' | 'tsap3_id' | 'wms_id';
+export type typedbName   = 'pandurasa_live' | 'triboga' | 'tsap3' | 'wms_live'; 
 export type NeedDnGrStatus  = 'between' | 'need gr' | 'need dn' | 'uknown';
 export type docCodeTypes    = 'do' | 'asn' | 'sto' | 'po';
 export type operatorExec    = '='|'in'|'like'|'between';
 
 export const allowedOrderTypeDoc = ['ITEM', 'IT', 'STO', 'N-TY', 'SMPL', 'BUND', 'LSTG', 'PROD-S', 'PROD-D', 'RPLC', 'PROD'] as const;
 export type trkTypeDocType = (typeof allowedOrderTypeDoc)[number];
+
+export interface ICompanyClient {
+  name: string;
+  companyId: typeCompany; 
+}
+
+export interface ICompany {
+  name: string;
+  companyId: typeCompany;
+  dbName: typedbName;
+  isActive: 0 | 1;
+}
 
 export interface documentsTypesOrder {
   code: docTypes;
@@ -21,7 +33,7 @@ export interface documentsTypesOrder {
 
 export interface docUploadPayload {
   docNum: string;
-  companyId: companyIdType;
+  companyId: typeCompany;
   orderType: trkTypeDocType;
   series?: string | null;
   userId: string;
@@ -59,3 +71,21 @@ export interface ISummaryVolume {
   typeDoc: docCodeTypes;
 }
  
+export interface IDocumentStatus {
+  todayDoc: number;
+  todayDocDn: number;
+  todayDocGr: number;
+  todayDocDnPost: number;
+  todayDocGrPost: number;
+  last7DaysDoc: number;
+  last7DaysDocDn: number;
+  last7DaysDocGr: number;
+  last7DaysDocDnPost: number;
+  last7DaysDocGrPost: number;
+  last30DaysDoc: number;
+  last30DaysDocDn: number;
+  last30DaysDocGr: number;
+  last30DaysDocDnPost: number;
+  last30DaysDocGrPost: number;
+  typeDoc: docCodeTypes;
+}
