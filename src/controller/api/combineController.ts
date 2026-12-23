@@ -75,7 +75,8 @@ class combineController extends BaseController {
       const result = await CombineService.searchDocuments({
         ...payload,
         userId: req.auth.username,
-        companyId: req.auth.companyId,
+        companyId: req.auth.companyId,  
+        dbName: req.auth.dbName
       });
 
       this.sendResponse(res, {
@@ -90,11 +91,9 @@ class combineController extends BaseController {
 
   detailDocuments = async (req: Request, res: Response): Promise<void> => {
     try {
-      // if (!req.auth) return this.sendError(res, 'Login session not found', 401);
+      if (!req.auth) return this.sendError(res, 'Login session not found', 401);
       const parsed = combineDetailSchema.safeParse({
-        ...req.body,
-        // companyId: req.auth.companyId
-        companyId: "pandurasa_id",
+        ...req.body, 
       });
 
       if (!parsed.success) {
@@ -102,7 +101,12 @@ class combineController extends BaseController {
         return;
       }
 
-      const data = await CombineService.detailDocument(parsed.data);
+      const data = await CombineService.detailDocument({
+        ...parsed.data,
+        companyId: req.auth.companyId,
+        userId: String(req.auth.userId),
+        dbName: req.auth.dbName,
+      });
 
       this.sendResponse(res, { 
         status: true, 
@@ -127,7 +131,8 @@ class combineController extends BaseController {
       const message = await hitProsesGrProdSap({
         ...parsed.data, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId, 
+        dbName: req.auth.dbName
       });
 
       this.sendResponse(res, {

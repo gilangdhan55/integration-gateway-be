@@ -1,9 +1,9 @@
 
-import { dbName, execVariableFtp } from '../helper/app-helper.js';
+import { execVariableFtp } from '../helper/app-helper.js';
 import AsnModel from '../models/api/asnModel.js';
 import CombineModel from '../models/api/combineModel.js';
 import DoModel from '../models/api/doModel.js';
-import type { CombineDetailPayload, LoadCombinePayload } from '../schemas/global.schema.js';
+import type { LoadCombinePayload } from '../schemas/global.schema.js';
 import { IAsnValidationDoc, ILocalAsn } from '../types/asn.js';
 import { typeCompany, docCodeTypes, docUploadPayload } from '../types/base.js';
 import type { combineDetailItemDn, combineValidationDocAsn, combineValidationDocDo, IDetailCombine, ILoadCombineDocuments } from '../types/combine.js'; 
@@ -23,12 +23,9 @@ class CombineService extends BaseService {
   async searchDocuments(
     payload: docUploadPayload,  
   ): Promise<IdocNumValidationResult[] | undefined> {  
-    const { docNum, companyId, orderType } = payload;
+    const { docNum, companyId, orderType, dbName } = payload;
 
-    const splitOrder  = orderType.split('-');
-    const companyDb   = dbName[companyId];
-
-    if (!companyDb) throw new Error(`Invalid Company : ${companyId}`);
+    const splitOrder  = orderType.split('-'); 
   
     const {operator, docNumCondition, docNumConditionTo, docNums} = execVariableFtp(docNum);
     
@@ -56,8 +53,8 @@ class CombineService extends BaseService {
 
 
     const [resultAsn, resultDo]  = await Promise.all([
-      submitAsn(companyDb, operator, docNumCondition, docNumConditionTo, typeOrder),
-      submitDo(companyDb, operator, docNumCondition, docNumConditionTo, typeOrder)
+      submitAsn(dbName, operator, docNumCondition, docNumConditionTo, typeOrder),
+      submitDo(dbName, operator, docNumCondition, docNumConditionTo, typeOrder)
     ]);  
     
     if (!resultAsn || resultAsn.length === 0 || !resultDo || resultDo.length === 0) {
@@ -77,7 +74,7 @@ class CombineService extends BaseService {
   }
 
   
-  async detailDocument(input: CombineDetailPayload) : Promise<IDetailCombine|undefined> {
+  async detailDocument(input: docUploadPayload) : Promise<IDetailCombine|undefined> {
     const header = await CombineModel.detailHeader(input);
 
     if(!header) { 
@@ -98,8 +95,8 @@ class CombineService extends BaseService {
       ); 
 
     const [resultDn, resultGr]  = await Promise.all([
-       submitDn(input),
-       CombineModel.detailGritem(input)
+      submitDn(input),
+      CombineModel.detailGritem(input)
     ]);
      
 

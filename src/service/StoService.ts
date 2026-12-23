@@ -1,4 +1,4 @@
-import { chunkArray, dbName, deleteFiles, execVariableFtp, getFUllPath } from '../helper/app-helper.js';
+import { chunkArray, deleteFiles, execVariableFtp, getFUllPath } from '../helper/app-helper.js';
 import { generateFileNameTxtSafe, groupStoByOrderType, mappingTxtSTO, saveFiles } from '../helper/ftp-helper.js';
 import StoModel from '../models/api/stoModel.js';
 import type { LoadStoPayload } from '../schemas/global.schema.js';
@@ -19,11 +19,8 @@ class StoService extends BaseService {
     payload: docUploadPayload,
   ): Promise<IdocNumValidationResult[] | undefined> { 
     
-    const { docNum, companyId, orderType } = payload; 
-    const companyDb = dbName[companyId];
-
-    if (!companyDb) throw new Error(`Invalid Company : ${companyId}`);
-  
+    const { docNum, companyId, orderType, dbName} = payload; 
+    
     const {operator, docNumCondition, docNumConditionTo, docNums} = execVariableFtp(docNum);
     
     const handlers: Record<string, stoValidationDoc> = {
@@ -38,7 +35,7 @@ class StoService extends BaseService {
         400,
       ); 
  
-    const result = await submitFn(companyDb, operator, docNumCondition, docNumConditionTo);  
+    const result = await submitFn(dbName, operator, docNumCondition, docNumConditionTo);  
 
     if (!result || result.length === 0) {
       return docNums.map((docNum) => ({
@@ -58,13 +55,9 @@ class StoService extends BaseService {
   async uploadDocuments(
     payload: docUploadPayload 
   ) : Promise<IResulUploadFIle[]|undefined>{
-    const { docNum, companyId, userId } = payload;
-
-    const companyDb = dbName[companyId];
-
-    if (!companyDb) throw new AppError(`Invalid Company : ${companyId}`, 422);
+    const { docNum, companyId, userId, dbName} = payload;
  
-    const resultSto = await StoModel.getStoDataSap('STO', companyDb,'=', docNum, null);
+    const resultSto = await StoModel.getStoDataSap('STO', dbName, '=', docNum, null);
     
     if (!resultSto || resultSto.length === 0) throw new AppError(`No data found for the provided docNum(s)`, 404);
 

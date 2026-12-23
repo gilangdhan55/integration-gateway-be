@@ -2,8 +2,6 @@ import type { AuthenticatedUser } from '../types/auth.js';
 import { z } from 'zod';
 import { allowedOrderTypeDoc } from '../types/base.js';
 
-const companyIdSchema = z.string().trim().toLowerCase()
-  .pipe(z.enum(['pandurasa_id', 'triboga_id', 'tsap3_id','wms_id']));
 const orderTypeByLowercase = new Map(allowedOrderTypeDoc.map(value => [value.toLowerCase(), value]));
 const orderTypeSchema = z.string().trim().min(1, 'orderType is required').toLowerCase()
   .transform(value => orderTypeByLowercase.get(value) ?? value)
@@ -112,8 +110,7 @@ export const searchDocSchemePayload = z.object({
         return new Set(parts).size === parts.length;
       },
       { message: 'duplicate docNum entries are not allowed' }
-    ),
-  companyId: companyIdSchema,
+    ), 
   orderType: orderTypeSchema,
 });
 
@@ -122,14 +119,12 @@ export const uploadDocSchemePayload = z.object({
   .string()
   .trim()
   .min(9, 'docNum must be at least 9 characters long')
-  .max(9, `docNum must be 1–9 digits, a "A-B" range, or comma-separated 1–9 digit numbers`),
-  companyId: companyIdSchema,
+  .max(9, `docNum must be 1–9 digits, a "A-B" range, or comma-separated 1–9 digit numbers`), 
   orderType: orderTypeSchema,
 });
  
 export const combineDetailSchema = z.object({
-  docNum: z.string().trim().regex(/^\d{9}$/),
-  companyId: companyIdSchema,
+  docNum: z.string().trim().regex(/^\d{9}$/), 
   orderType: z.string().trim().toUpperCase().pipe(z.enum(['PROD', 'RPLC'])),
 });
 export type CombineDetailPayload = z.infer<typeof combineDetailSchema>;

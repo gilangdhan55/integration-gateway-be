@@ -1,7 +1,7 @@
 import DoModel from "../models/api/doModel.js";
 import BaseService from './BaseService.js'; 
 import type { LoadDoPayload } from "../schemas/global.schema.js";
-import { chunkArray, dbName, deleteFiles, execVariableFtp, getFUllPath } from "../helper/app-helper.js";
+import { chunkArray, deleteFiles, execVariableFtp, getFUllPath } from "../helper/app-helper.js";
 import { typedbName, typeCompany, docCodeTypes, docUploadPayload, trkTypeOutbond } from "../types/base.js";
 import { AppError } from "../utils/AppError.js";
 import { DoDocumentDetail, DoType, doValidationDoc, IDoColdspace, IDOlocalKeyDelete, IDoUpload, IDoValidationDoc, ILocalDo } from "../types/do.js";
@@ -25,15 +25,10 @@ class DoService extends BaseService {
   async searchDocuments(
     payload: docUploadPayload,
   ): Promise<IdocNumValidationResult[] | undefined> {
-    const { docNum, companyId, orderType } = payload;
+    const { docNum, companyId, orderType, dbName } = payload;  
 
-    const companyDb = dbName[companyId];
-
-    if (!companyDb) throw new Error(`Invalid Company : ${companyId}`);
- 
     const {operator, docNumCondition, docNumConditionTo, docNums} = execVariableFtp(docNum);
-     
-
+      
     const handlers: Record<string, doValidationDoc> = {
       ITEM: (c, o, d, t) => DoModel.checkExistDoItemSap(c, o, d, t),   
       IT: (c, o, d, t) => DoModel.checkExistDoItSap(c, o, d, t), 
@@ -48,7 +43,7 @@ class DoService extends BaseService {
         400,
       ); 
  
-    const result = await submitFn(companyDb, operator, docNumCondition, docNumConditionTo); 
+    const result = await submitFn(dbName, operator, docNumCondition, docNumConditionTo); 
 
     if (!result || result.length === 0) {
       return docNums.map((docNum) => ({
@@ -68,13 +63,9 @@ class DoService extends BaseService {
   async uploadDocuments(
     payload: docUploadPayload 
   ) : Promise<IResulUploadFIle[]|undefined>{
-    const { docNum, companyId, orderType, userId } = payload;
+    const { docNum, companyId, orderType, userId, dbName } = payload; 
 
-    const companyDb = dbName[companyId];
-
-    if (!companyDb) throw new AppError(`Invalid Company : ${companyId}`, 422);
-  
-    const resultDo = await DoModel.getDoDataSap(orderType, companyDb, '=', docNum, null);
+    const resultDo = await DoModel.getDoDataSap(orderType, dbName, '=', docNum, null);
 
     if (!resultDo || resultDo.length === 0) throw new AppError(`No data found for the provided docNum(s)`, 404);
     
@@ -94,8 +85,8 @@ class DoService extends BaseService {
     const doData                = parsed.data as unknown as IDoColdspace[];
 
     const [isSkuUpdate, isOutletUpdate] = await Promise.all([
-      this.checkSkuUpdate(doData, companyId, companyDb),
-      this.checkOutletUpdate(doData, companyId, companyDb)
+      this.checkSkuUpdate(doData, companyId, dbName),
+      this.checkOutletUpdate(doData, companyId, dbName)
     ]);
      
     const folderPath            = getFUllPath(this.LOCAL_INBOX_DO);

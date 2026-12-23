@@ -1,7 +1,6 @@
 import type { AsnDetailItem } from '../../types/asn.js';
 import type { docUploadPayload } from '../../types/base.js';
-import BaseModel from './baseModel.js';
-import { dbName } from '../../helper/app-helper.js';
+import BaseModel from './baseModel.js'; 
 import type { LoadAsnPayload } from '../../schemas/global.schema.js';
 import type { AsnDocument, asnTypesDoc, IAffectedInsertAsnLocal, IAsnColdspace, IAsnlocalKeyDelete, IAsnValidationDoc, ILoadAsnDocuments, ILocalAsn } from '../../types/asn.js';
 import logger from '../../config/logger.js';
@@ -141,7 +140,8 @@ class AsnModel extends BaseModel {
   }
 
   static async headerDocumentNty(input: docUploadPayload): Promise<AsnDocument | undefined> {
-    const companyDb = dbName[input.companyId];
+    const companyDb = input.dbName;
+    
     const query = this.db.raw(`
       WITH asn AS (
         SELECT t1.COMP_CODE compCode,

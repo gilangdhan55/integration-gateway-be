@@ -37,6 +37,7 @@ export interface docUploadPayload {
   orderType: trkTypeDocType;
   series?: string | null;
   userId: string;
+  dbName: typedbName;
 }
 
 

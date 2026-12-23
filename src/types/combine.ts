@@ -1,4 +1,4 @@
-import { CombineDetailPayload } from "../schemas/global.schema.js";
+import type { docUploadPayload } from "./base.js";
 import {   IAsnValidationDoc } from "./asn.js";
 import { typedbName, operatorExec } from "./base.js";
 import { IDoValidationDoc } from "./do.js";
@@ -80,7 +80,7 @@ export interface DocumentBatchRowDn {
 }
 
 
-export type combineDetailItemDn = (input: CombineDetailPayload) => Promise<DocumentBatchRowDn[] | undefined>;
+export type combineDetailItemDn = (input: docUploadPayload) => Promise<DocumentBatchRowDn[] | undefined>;
 
 export interface BatchItemGr {
   lineNum: number;

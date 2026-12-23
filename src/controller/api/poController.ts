@@ -75,7 +75,8 @@ class poController extends BaseController {
       const result = await PoService.detailDocument({
         ...parsed.data, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId,
+        dbName: req.auth.dbName
       });
   
       this.sendResponse(res, {
@@ -103,7 +104,8 @@ class poController extends BaseController {
       const result  = await PoService.searchDocuments({
         ...payload, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId,
+        dbName: req.auth.dbName
       });
 
       this.sendResponse(res, {
@@ -131,7 +133,8 @@ class poController extends BaseController {
       const result  = await PoService.uploadDocuments({
         ...payload, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId,
+        dbName: req.auth.dbName
       });
       
       this.sendResponse(res, {
@@ -158,6 +161,7 @@ class poController extends BaseController {
         ...parsed.data, 
         userId: req.auth.username, 
         companyId: req.auth.companyId,
+        dbName: req.auth.dbName
       });
 
       this.sendResponse(res, {

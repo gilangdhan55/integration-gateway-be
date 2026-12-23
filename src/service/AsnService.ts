@@ -1,4 +1,4 @@
-import { chunkArray, dbName, deleteFiles, execVariableFtp, getFUllPath } from '../helper/app-helper.js';
+import { chunkArray, deleteFiles, execVariableFtp, getFUllPath } from '../helper/app-helper.js';
 import { generateFileNameTxtSafe, groupAsnByAsnType, mappingTxtAsn, saveFiles } from '../helper/ftp-helper.js';
 import type { AsnDocumentDetail } from '../types/asn.js';
 import AsnModel from '../models/api/asnModel.js';
@@ -23,11 +23,7 @@ class AsnService extends BaseService {
     payload: docUploadPayload, 
   ): Promise<IdocNumValidationResult[] | undefined> { 
     
-    const { docNum, companyId, orderType } = payload;
-
-    const companyDb = dbName[companyId];
-
-    if (!companyDb) throw new Error(`Invalid Company : ${companyId}`);
+    const { docNum, companyId, orderType, dbName } = payload; 
   
     const {operator, docNumCondition, docNumConditionTo, docNums} = execVariableFtp(docNum);
     
@@ -43,7 +39,7 @@ class AsnService extends BaseService {
         400,
       ); 
  
-    const result = await submitFn(companyDb, operator, docNumCondition, docNumConditionTo);  
+    const result = await submitFn(dbName, operator, docNumCondition, docNumConditionTo);  
 
     if (!result || result.length === 0) {
       return docNums.map((docNum) => ({
@@ -155,13 +151,9 @@ class AsnService extends BaseService {
   async uploadDocuments(
     payload: docUploadPayload  
   ) : Promise<IResulUploadFIle[]|undefined>{
-    const { docNum, companyId, orderType, userId } = payload;
-
-    const companyDb = dbName[companyId];
-
-    if (!companyDb) throw new AppError(`Invalid Company : ${companyId}`, 422);
+    const { docNum, companyId, orderType, userId, dbName } = payload;  
     
-    const resultAsn = await AsnModel.getAsnDataSap(orderType, companyDb, '=', docNum, null);
+    const resultAsn = await AsnModel.getAsnDataSap(orderType, dbName, '=', docNum, null);
     
     if (!resultAsn || resultAsn.length === 0) throw new AppError(`No data found for the provided docNum(s)`, 404);
  

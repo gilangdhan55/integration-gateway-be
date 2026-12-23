@@ -72,7 +72,8 @@ class asnController extends BaseController {
       const result  = await AsnService.searchDocuments({
         ...payload, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId, 
+        dbName: req.auth.dbName
       });
 
       this.sendResponse(res, {
@@ -101,7 +102,8 @@ class asnController extends BaseController {
       const result  = await AsnService.uploadDocuments({
         ...payload, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId, 
+        dbName: req.auth.dbName
       });
       
       this.sendResponse(res, {
@@ -129,7 +131,8 @@ class asnController extends BaseController {
       const result  = await AsnService.detailDocument({
         ...payload, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId, 
+        dbName: req.auth.dbName
       });
   
       this.sendResponse(res, {

@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs'
 import type { JwtPayload } from "jsonwebtoken";
 import type { ZodError } from "zod";
-import { typeCompany, typedbName, IExecVariable} from "../types/base.js";
+import { IExecVariable} from "../types/base.js";
 import { env } from '../config/env.js';
 import logger from "../config/logger.js";
 import print from './console.js';
@@ -214,16 +214,7 @@ export function isValidNumericCommaString(input : string) : boolean {
   const parts = input.split(',');
   return parts.every(p => /^\d+$/.test(p));
 }
-
-type CompanyDbMap = Record<typeCompany, typedbName>;
  
-export const dbName: CompanyDbMap = {
-  pandurasa_id: "pandurasa_live",
-  triboga_id: "triboga", 
-  tsap3_id: "tsap3",
-  wms_id: "wms_live"
-};
-
 export const setEnvPath = (basePath : string, pathEnv : string) : string =>  { 
   return basePath.replace(/^\.\/[^/]+/,`./${pathEnv.toUpperCase()}`);
 }

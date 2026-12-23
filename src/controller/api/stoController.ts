@@ -71,7 +71,8 @@ class stoController extends BaseController {
       const result  = await StoService.searchDocuments({
         ...payload, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId,
+        dbName: req.auth.dbName
       });
 
       this.sendResponse(res, {
@@ -99,7 +100,8 @@ class stoController extends BaseController {
       const result  = await StoService.uploadDocuments({
         ...payload, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId,
+        dbName: req.auth.dbName
       });
       
       this.sendResponse(res, {
@@ -127,7 +129,8 @@ class stoController extends BaseController {
       const result  = await StoService.detailDocument({
         ...payload, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId,
+        dbName: req.auth.dbName
       });
   
       this.sendResponse(res, {

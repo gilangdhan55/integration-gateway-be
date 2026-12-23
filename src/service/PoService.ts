@@ -1,4 +1,4 @@
-import { chunkArray, dbName, deleteFiles, execVariableFtp, getFUllPath } from "../helper/app-helper.js";
+import { chunkArray, deleteFiles, execVariableFtp, getFUllPath } from "../helper/app-helper.js";
 import PoModel from "../models/api/poModel.js";
 import BaseService from './BaseService.js';
 import { poDataSchemas } from "../schemas/po.schema.js";
@@ -28,14 +28,11 @@ class PoService extends BaseService {
     payload: docUploadPayload,
   ): Promise<IdocNumValidationResult[] | undefined> { 
     
-    const { docNum, companyId } = payload; 
-    const companyDb = dbName[companyId];
-
-    if (!companyDb) throw new Error(`Invalid Company : ${companyId}`);
+    const { docNum, companyId, dbName } = payload;  
   
     const {operator, docNumCondition, docNumConditionTo, docNums} = execVariableFtp(docNum);
 
-    const poData = await PoModel.checkExistDocSap(companyDb, operator, docNumCondition, docNumConditionTo)  
+    const poData = await PoModel.checkExistDocSap(dbName, operator, docNumCondition, docNumConditionTo)  
 
     if (!poData || poData.length === 0) {
       throw new AppError(`No data found for the provided docNum(s)`, 404);
@@ -47,14 +44,10 @@ class PoService extends BaseService {
   async uploadDocuments(
     payload: docUploadPayload
   ) : Promise<IResulUploadFIle[]|undefined>{
-    const { docNum, companyId, userId } = payload;
-
-    const companyDb = dbName[companyId];
-
-    if (!companyDb) throw new AppError(`Invalid Company : ${companyId}`, 422);
-
+    const { docNum, companyId, userId, dbName } = payload;
+   
     const condition: string = `T2.DocNum = '${docNum}'`;
-    const resultPo = await PoModel.getPoDataSap(condition, companyDb);
+    const resultPo = await PoModel.getPoDataSap(condition, dbName);
 
     if (!resultPo || resultPo.length === 0) throw new AppError(`No data found for the provided docNum(s)`, 404);
 
@@ -73,7 +66,7 @@ class PoService extends BaseService {
 
     const poData                = parsed.data as IPoColdspace[];
    
-    const isSkuUpdate           = await this.checkSkuUpdate(poData, companyId, companyDb);
+    const isSkuUpdate           = await this.checkSkuUpdate(poData, companyId, dbName);
     const folderPath            = getFUllPath(this.LOCAL_INBOX_PO);
     const { dataPre, dataOri }  = groupPoByOrderType(poData);
 

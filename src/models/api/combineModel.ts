@@ -1,6 +1,7 @@
 import BaseModel from './baseModel.js';
-import type { CombineDetailPayload, LoadCombinePayload } from '../../schemas/global.schema.js';
+import type { LoadCombinePayload } from '../../schemas/global.schema.js';
 import type { CombineDocument, DocumentBatchRowDn, DocumentBatchRowGr, ILoadCombineDocuments } from '../../types/combine.js';
+import { docUploadPayload } from '../../types/base.js';
 
 type CombineRow = Omit<CombineDocument, 'compStatus'> & { compStatus: string | null };
 
@@ -163,7 +164,7 @@ class CombineModel extends BaseModel {
   }
 
   static async detailHeader(
-    input: CombineDetailPayload
+    input: docUploadPayload
   ): Promise<CombineDocument | undefined> {
     const { docNum, companyId, orderType } = input;
     const db      = this.db;
@@ -287,7 +288,7 @@ class CombineModel extends BaseModel {
     };
   }
 
-  static async detailGritem(input: CombineDetailPayload): Promise<DocumentBatchRowGr[]> {
+  static async detailGritem(input: docUploadPayload): Promise<DocumentBatchRowGr[]> {
     const { companyId, orderType, docNum } = input;
     type GrRow = Omit<DocumentBatchRowGr, 'batches'> & { batches: string };
     const rows = await this.query<GrRow[]>(this.db.raw(`
@@ -335,7 +336,7 @@ class CombineModel extends BaseModel {
   }
 
   static async detailDnItemProd(
-    input: CombineDetailPayload
+    input: docUploadPayload
   ): Promise<DocumentBatchRowDn[]> {
     const { companyId, orderType, docNum } = input;
     const rows = await this.query<(Omit<DocumentBatchRowDn, 'batches'> & { batches: string })[]>(this.db.raw(`
@@ -378,7 +379,7 @@ class CombineModel extends BaseModel {
     return rows.map(row => ({ ...row, batches: JSON.parse(row.batches || '[]') }));
   }
 
-  static async detailDnItemRplc(input: CombineDetailPayload): Promise<DocumentBatchRowDn[]> {
+  static async detailDnItemRplc(input: docUploadPayload): Promise<DocumentBatchRowDn[]> {
     const { companyId, orderType, docNum } = input;
     const rows = await this.query<(Omit<DocumentBatchRowDn, 'batches'> & { batches: string })[]>(this.db.raw(`
       WITH doLots AS (

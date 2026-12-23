@@ -3,6 +3,7 @@ import BaseController from "../baseController.js";
 import DoService from "../../service/DoService.js";
 import { detailDocSchemePayload, loadDoSchemePayload, searchDocSchemePayload, uploadDocSchemePayload } from "../../schemas/global.schema.js";
 import { formatZodError } from "../../helper/app-helper.js";
+import { docUploadPayload } from "../../types/base.js";
 
 class doController extends BaseController {
   private static instance: doController;  
@@ -36,7 +37,11 @@ class doController extends BaseController {
       }
 
       const result = await DoService.loadListDo(
-        { ...parsed.data, companyId, dbName },
+        { 
+          ...parsed.data, 
+          companyId, 
+          dbName 
+        },
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -76,7 +81,8 @@ class doController extends BaseController {
       const result  = await DoService.searchDocuments({
         ...payload, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId,
+        dbName: req.auth.dbName
       });
 
       this.sendResponse(res, {
@@ -104,7 +110,8 @@ class doController extends BaseController {
       const result  = await DoService.uploadDocuments({
         ...payload, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
+        companyId: req.auth.companyId,
+        dbName: req.auth.dbName
       });
       
       this.sendResponse(res, {
@@ -131,8 +138,9 @@ class doController extends BaseController {
       const result = await DoService.detailDocument({
         ...payload, 
         userId: req.auth.username, 
-        companyId: req.auth.companyId
-      });
+        companyId: req.auth.companyId,
+        dbName: req.auth.dbName
+      } as docUploadPayload);
   
       this.sendResponse(res, {
         message: "Success",
