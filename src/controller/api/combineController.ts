@@ -29,6 +29,8 @@ class combineController extends BaseController {
     res.once("close", onClose);
     try {
       if (res.destroyed) return;
+      if (!req.auth) return this.sendError(res, "Login session not found", 401);
+      const { companyId, dbName } = req.auth;
       const parsed = loadCombinechemePayload.safeParse(req.body ?? {});
 
       if (!parsed.success) {
@@ -37,7 +39,7 @@ class combineController extends BaseController {
       }
 
       const result = await CombineService.loadListCombine(
-        parsed.data,
+        { ...parsed.data, companyId, dbName },
         controller.signal,
       );
       if (controller.signal.aborted) return;

@@ -4,7 +4,7 @@ import { authenticate } from "../../middleware/authenticate.js";
 
 const poRoutes = express.Router(); 
    
-poRoutes.post("/load" , authenticate, poController.loadDocuments);  
+poRoutes.post("/load", authenticate,  poController.loadDocuments);
 poRoutes.post("/search", authenticate, poController.searchDocuments);
 poRoutes.post("/upload", authenticate, poController.uploadDocuments);
 poRoutes.post("/detail", authenticate, poController.detailDocuments);

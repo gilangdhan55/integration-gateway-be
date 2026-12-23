@@ -26,6 +26,8 @@ class stoController extends BaseController {
     res.once('close', onClose);
     try {
       if (res.destroyed) return;
+      if (!req.auth) return this.sendError(res, "Login session not found", 401);
+      const { companyId, dbName } = req.auth;
       const parsed = loadStoSchemePayload.safeParse(req.body ?? {});
 
       if (!parsed.success) {
@@ -33,7 +35,10 @@ class stoController extends BaseController {
         return;
       }
 
-      const result = await StoService.loadListSto(parsed.data, controller.signal);
+      const result = await StoService.loadListSto(
+        { ...parsed.data, companyId, dbName },
+        controller.signal,
+      );
       if (controller.signal.aborted) return;
 
       this.sendResponse(res, {

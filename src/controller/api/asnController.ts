@@ -26,6 +26,8 @@ class asnController extends BaseController {
     res.once('close', onClose);
     try {
       if (res.destroyed) return;
+      if (!req.auth) return this.sendError(res, "Login session not found", 401);
+      const { companyId, dbName } = req.auth;
       const parsed = loadAsnSchemePayload.safeParse(req.body ?? {});
 
       if (!parsed.success) {
@@ -33,7 +35,10 @@ class asnController extends BaseController {
         return;
       }
 
-      const result = await AsnService.loadListAsn(parsed.data, controller.signal);
+      const result = await AsnService.loadListAsn(
+        { ...parsed.data, companyId, dbName },
+        controller.signal,
+      );
       if (controller.signal.aborted) return;
 
       this.sendResponse(res, {

@@ -1,5 +1,5 @@
 
-import type { typeCompany } from "./base.js";
+import type { typeCompany, typedbName } from "./base.js";
 
 export interface LoginPayload {
   username: string;
@@ -45,6 +45,7 @@ export interface AccessTokenPayload {
   username: string;
   companyId: typeCompany;
   sessionId: string; 
+  dbName: typedbName;
 }
  
 export interface AuthenticatedUser {
@@ -52,6 +53,7 @@ export interface AuthenticatedUser {
   username: string;
   companyId: typeCompany;
   sessionId: string;
+  dbName: typedbName;
 }
 
 export interface LoginResult {

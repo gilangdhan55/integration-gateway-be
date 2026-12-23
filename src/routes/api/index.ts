@@ -10,6 +10,7 @@ import asnRoutes from "./asn.js";
 import combineRoute from "./combine.js";
 import { authenticate } from "../../middleware/authenticate.js";
 import sseRoutes from "./sse.js";
+import masterRoutes from "./master.js";
 
 const routesApiv1 = express.Router(); 
  
@@ -23,6 +24,7 @@ routesApiv1.use("/sto", stoRoutes);
 routesApiv1.use("/asn", asnRoutes);
 routesApiv1.use("/combine", combineRoute);
 routesApiv1.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+routesApiv1.use("/master", masterRoutes);
 routesApiv1.get("/sfrp/summary", authenticate, MasterController.summaryDocuments);
 routesApiv1.get("/sfrp/volume", authenticate, MasterController.volumeSummary);
 routesApiv1.get("/sfrp/document-status", authenticate, MasterController.documentStatus);

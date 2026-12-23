@@ -5,14 +5,9 @@ import type { DoDetailItem, DoDocument, DoDocumentRow, IAffectedInsertDoLocal, I
 import { typedbName, typeCompany, docUploadPayload, trkTypeDocType } from '../../types/base.js';
 import { AppError } from '../../utils/AppError.js';
 import { execDo } from '../../helper/db-helper.js';
+import { getToday } from '../../helper/date-helper.js';
 
-const documentDateFormat = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'Asia/Bangkok',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
+ 
 class DoModel extends BaseModel { 
   static async loadListDo(
     options: LoadDoPayload, 
@@ -20,10 +15,11 @@ class DoModel extends BaseModel {
   ): Promise<ILoadDoDocuments> {
     try {
       const db            = this.db;
-      const today         = new Date();
-      const sevenDaysAgo  = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
-      const dateFrom      = options.dateFrom ?? documentDateFormat.format(sevenDaysAgo);
-      const dateTo        = options.dateTo ?? documentDateFormat.format(today);
+      const today         = getToday('yyyy-mm-dd');
+      const oneDaysAgo  = getToday('yyyy-mm-dd', today, {days: -1});
+      const dateFrom      = options.dateFrom ?? oneDaysAgo;
+      const dateTo        = options.dateTo ?? today;
+      
       const headers       = db(db.raw(`${this.TB_DO} WITH (NOLOCK)`))
         .select('DO_NO', 'ORDER_TYPE')
         .max({

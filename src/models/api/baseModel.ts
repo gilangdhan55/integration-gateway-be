@@ -127,7 +127,9 @@ class baseModel {
     return await query as T;
   }
 
-  static async getCompany(companyId?: string): Promise<ICompany | ICompany[] | undefined> {
+  static async getCompany(
+    companyId?: string
+  ): Promise<ICompany | ICompany[] | undefined> {
     const builder = db("WMS.dbo.M_Company")
     .select([
       "Client as name",

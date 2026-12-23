@@ -12,6 +12,7 @@ import {
   randomBytes,
   randomUUID
 } from 'node:crypto';
+import baseModel from "../models/api/baseModel.js";
  
 
 class AuthService { 
@@ -21,6 +22,9 @@ class AuthService {
   
   async login(payload: LoginPayload): Promise<LoginResult> {
     const { username, password, companyId, remember, ipAddress, userAgent } = payload;
+    const company = await baseModel.getCompany(companyId);
+
+    if (Array.isArray(company) || !company?.dbName) throw new AppError("Company tidak valid", 401);
 
     const user = await authModel.findByUsername(username);
 
@@ -28,9 +32,6 @@ class AuthService {
       throw new AppError("Akun tidak ditemukan", 404);
     }
 
-    // if (!user.isActive) {
-    //   throw new AppError("Akun sudah tidak aktif", 403);
-    // } 
     if (user.password.toLowerCase() !== password.toLowerCase()) {
       throw new AppError("Username atau password tidak sesuai", 401);
     }
@@ -62,6 +63,7 @@ class AuthService {
       sub: user.id,
       username: user.username,
       companyId,
+      dbName: company.dbName,
       sessionId,
     });
 
@@ -98,9 +100,9 @@ class AuthService {
         401,
       );
     }
-    
+
     const currentTokenHash = this.hashRefreshToken(currentRefreshToken);
-console.log(currentTokenHash)
+
     const session = await authModel.findActiveSessionByTokenHash(currentTokenHash);
  
     if (!session) {
@@ -123,6 +125,9 @@ console.log(currentTokenHash)
       throw new AppError("Company belum dipilih. Silakan login kembali.", 401);
     }
 
+    const company = await baseModel.getCompany(companyId);
+    if (Array.isArray(company) || !company?.dbName) throw new AppError("Company tidak valid", 401);
+
     const user = await authModel.findById(session.userId);
 
     if (!user) {
@@ -140,6 +145,7 @@ console.log(currentTokenHash)
       sub: user.id,
       username: user.username,
       companyId,
+      dbName: company.dbName,
       sessionId: session.id,
     });
  

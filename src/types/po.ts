@@ -1,5 +1,6 @@
 import { typeCompany, trkTypInbound } from "./base.js";
-
+ 
+ 
 export interface PoDocument {
   docNum: string;
   trkType: string;

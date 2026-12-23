@@ -1,29 +1,33 @@
-import BaseModel from './baseModel.js'; 
-import logger from '../../config/logger.js'; 
-import { HeaderPoDocument, IAffectedInsertPoLocal, IDetailItem, ILoadPoDocuments, ILocalPo, IPoColdspace, IPOlocalKeyDelete, IPoValidationDoc, PoDocument } from '../../types/po.js';
-import { typeCompany, typedbName, docUploadPayload } from '../../types/base.js'; 
+import BaseModel from './baseModel.js';
+import logger from '../../config/logger.js';
+import { HeaderPoDocument, IAffectedInsertPoLocal, IDetailItem, ILocalPo, IPoColdspace, IPOlocalKeyDelete, IPoValidationDoc, PoDocument } from '../../types/po.js';
+import { typeCompany, typedbName, docUploadPayload } from '../../types/base.js';
 import type { LoadPoPayload } from '../../schemas/global.schema.js';
+import { getToday } from '../../helper/date-helper.js';
 
-const documentDateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok' });
+type PoHeader = Omit<PoDocument, 'compStatus' | 'grNo' | 'canSubmit'>;
+type PoDetailRow = { position: number; compStatus: string | null; grNo: string | null; canSubmit: 0 | 1 };
 
 class PoModel extends BaseModel {
-  
-  static async loadListPo(options: LoadPoPayload, dbSap: typedbName, signal?: AbortSignal): Promise<ILoadPoDocuments | undefined> {
+
+  static async loadListPo(options: LoadPoPayload, dbSap: typedbName, signal?: AbortSignal) {
     try {
       const db = this.db;
-      const { companyId, page = 1, limit = 10 } = options;
+      const { companyId, page = 1, limit = 10, vendor, docDate, delDate, docNum, noReff } = options;
 
       const unpaged       = options.page === undefined && options.limit === undefined;
-      const today         = new Date();
-      const dateFrom      = options.dateFrom ?? documentDateFormat.format(today.getTime() - 7 * 86400000);
-      const dateTo        = options.dateTo ?? documentDateFormat.format(today);
+      const today         = getToday('yyyy-mm-dd');
+      const dateFrom      = options.dateFrom ?? getToday('yyyy-mm-dd', today, {days: -30});
+      const dateTo        = options.dateTo ?? today;
       const search        = options.search?.trim() ?? '';
-      const useDateRange  = search.length < 4 || options.dateFrom != null || options.dateTo != null;
-      console.log(options)
-      const dateFilter  = useDateRange ? 'AND t1.created_at >= CAST(? AS DATE) AND t1.created_at < DATEADD(day, 1, CAST(? AS DATE))' : '';
-      const dateBindings = useDateRange ? [dateFrom, dateTo] : [];
 
-      const headers = db.with('Src', db.raw(`
+      const hasDateRange  = options.dateFrom != null || options.dateTo != null;
+      const useDateRange  = (docNum || noReff) ? hasDateRange : !vendor?.length && !docDate && !delDate && (search.length < 4 || hasDateRange);
+      const dateFilter    = useDateRange ? 'AND t1.created_at >= CAST(? AS DATE) AND t1.created_at < DATEADD(day, 1, CAST(? AS DATE))' : '';
+      const dateBindings  = useDateRange ? [dateFrom, dateTo] : [];
+
+      const src = db.select('t1.*', 't2.numAtCard as noReff')
+        .from(db.raw(`(
         SELECT t1.PO_NO, t1.PO_TYPE, t1.PO_DATE, t1.PO_DEL, t1.VENDOR, t1.VNAME,
           t1.created_at, 1 AS src_priority
         FROM ?? t1 WITH (NOLOCK)
@@ -36,45 +40,114 @@ class PoModel extends BaseModel {
           AND t1.TRK_TYPE = t2.PO_TYPE AND t1.COMPANY_ID = t2.COMPANY_ID
         WHERE t1.COMPANY_ID = ? ${dateFilter}
           AND (t1.jo_status IS NULL OR t1.jo_status <> 3)
-      `, [this.TB_PO, companyId, ...dateBindings, this.TB_GR, this.TB_PO, companyId, ...dateBindings]))
+      ) t1`, [this.TB_PO, companyId, ...dateBindings, this.TB_GR, this.TB_PO, companyId, ...dateBindings]))
+        .joinRaw(`LEFT JOIN [pksrv-sap].??.dbo.opor t2 WITH (NOLOCK)
+          ON t1.PO_NO = t2.DocNum`, [dbSap]);
+
+      if (docNum) {
+        src.whereRaw("CONVERT(nvarchar(50), t1.PO_NO) LIKE ? ESCAPE '~'", [this.documentSearchPattern(docNum)]);
+      }
+      if (noReff) {
+        src.whereRaw("t2.numAtCard LIKE ? ESCAPE '~'", [this.documentSearchPattern(noReff)]);
+      }
+
+      const headers = db.with('Src', src)
         .with('Ranked', db.raw(`
           SELECT *, ROW_NUMBER() OVER (
             PARTITION BY PO_NO, PO_TYPE ORDER BY src_priority DESC, created_at DESC
           ) AS rn FROM Src
         `))
         .with('PoHeader', db.raw(`
-          SELECT PO_NO, PO_TYPE, PO_DATE, PO_DEL, VENDOR, VNAME, created_at
+          SELECT PO_NO, PO_TYPE, PO_DATE, PO_DEL, VENDOR, VNAME, created_at, noReff
           FROM Ranked WHERE rn = 1
         `));
 
-      const source = db.from('PoHeader as t1')
-        .joinRaw(`LEFT JOIN [pksrv-sap].??.dbo.opor t2 WITH (NOLOCK)
-          ON t1.PO_NO = t2.DocNum`, [dbSap]);
+      const source = headers.from('PoHeader as t1');
+
+      if (vendor?.length) source.whereIn('t1.VENDOR', vendor);
+      if (docDate) source.where('t1.PO_DATE', docDate.replace(/-/g, ''));
+      if (delDate) source.where('t1.PO_DEL', delDate.replace(/-/g, ''));
 
       if (search) {
         const pattern = this.documentSearchPattern(search);
         source.where(function () {
           this.whereRaw("CONVERT(nvarchar(50), t1.PO_NO) LIKE ? ESCAPE '~'", [pattern])
             .orWhereRaw("t1.VNAME LIKE ? ESCAPE '~'", [pattern])
-            .orWhereRaw("t2.numAtCard LIKE ? ESCAPE '~'", [pattern]);
+            .orWhereRaw("t1.noReff LIKE ? ESCAPE '~'", [pattern]);
         });
       }
 
-      const documents = source.clone().select(db.raw(`
-        t1.PO_TYPE AS trkType, t1.PO_NO AS docNum, t2.numAtCard AS noReff,
+
+      const count = source.clone().select(db.raw('COUNT_BIG(*) AS totalRecord'));
+      source.select(db.raw(`
+        t1.PO_TYPE AS trkType, t1.PO_NO AS docNum, t1.noReff,
         CAST(t1.PO_DATE AS DATE) AS docDate, CAST(t1.PO_DEL AS DATE) AS delDate,
-        t1.VENDOR AS vendor, t1.VNAME AS vendorName,
+        t1.VENDOR AS vendor, t1.VNAME AS vendorName, t1.created_at
+      `));
+
+      const sortBy = options.sortBy;
+      if (sortBy === 'status' || sortBy === 'compCode') {
+        // Match the first component in compStatus before paging.
+        source.joinRaw(`OUTER APPLY (
+          SELECT TOP (1) s.COMP_CODE AS compCode,
+            CASE WHEN MAX(CAST(s.is_new_sku AS INT)) = 1 THEN 'Waiting Upload Sku'
+              WHEN MAX(CASE WHEN s.is_success = 2 THEN 1 ELSE 0 END) = 1 THEN 'Failed'
+              WHEN MIN(CASE WHEN s.is_success = 1 THEN 1 ELSE 0 END) = 1 THEN 'Success'
+              ELSE 'Waiting' END AS status
+          FROM ?? s WITH (NOLOCK)
+          WHERE s.COMPANY_ID = ? AND s.PO_NO = t1.PO_NO AND s.PO_TYPE = t1.PO_TYPE
+          GROUP BY s.COMP_CODE ORDER BY s.COMP_CODE
+        ) firstComp`, [this.TB_PO, companyId]);
+      }
+      const columns: Partial<Record<LoadPoPayload['sortBy'], string>> = {
+        companyId: 'docNum', uploadAt: 'created_at', docDelDate: 'delDate',
+        status: 'firstComp.status', compCode: 'firstComp.compCode',
+      };
+      const column = columns[sortBy] ?? sortBy;
+      source.orderBy(column, options.sortOrder);
+      if (column !== 'docNum') source.orderBy('docNum');
+      if (column !== 'trkType') source.orderBy('trkType');
+      if (!unpaged) source.offset((page - 1) * limit).limit(limit);
+
+      const [data, counts] = await Promise.all([
+        this.queryDocumentList<PoHeader>(source, signal),
+        unpaged ? [] : this.queryDocumentList<{ totalRecord: number | string }>(count, signal),
+      ]);
+      const totalRecord = unpaged ? data.length : Number(counts[0].totalRecord);
+
+      return {
+        data,
+        page,
+        limit: unpaged ? data.length : limit,
+        totalRecord,
+        totalPage: unpaged ? Number(data.length > 0) : Math.ceil(totalRecord / limit),
+      };
+    } catch (error: unknown) {
+      if (!signal?.aborted) logger.error(`Error in load List Po: ${String(error)}`);
+      throw error;
+    }
+  }
+
+  static async loadPoDetails(companyId: typeCompany, rows: PoHeader[], signal?: AbortSignal): Promise<PoDocument[]> {
+    if (!rows.length) return [];
+    const db = this.db;
+    const values = rows.map((_, index) => `(?, ?, ${index})`).join(', ');
+    const keys = rows.flatMap(row => [row.docNum, row.trkType]);
+    const documents = db.from('PoHeader as t1').select(db.raw(`
+        t1.position,
         JSON_QUERY((
           SELECT c.COMP_CODE AS compCode, c.wmsAsnNo, c.uploadStatus, c.grStatus
           FROM CompStatus c
           WHERE c.PO_NO = t1.PO_NO AND c.PO_TYPE = t1.PO_TYPE
           ORDER BY c.COMP_CODE FOR JSON PATH
-        )) AS compStatus, t1.created_at, gr.grNo, ISNULL(grs.canSubmit, 0) AS canSubmit
+        )) AS compStatus, gr.grNo, ISNULL(grs.canSubmit, 0) AS canSubmit
       `))
         .joinRaw('LEFT JOIN GrNoJson gr ON gr.PO_NO = t1.PO_NO AND gr.TRK_TYPE = t1.PO_TYPE')
         .joinRaw('LEFT JOIN GrSubmit grs ON grs.PO_NO = t1.PO_NO AND grs.TRK_TYPE = t1.PO_TYPE');
 
-      const list = headers.clone()
+    const list = db.with('PoHeader', db.raw(`
+      SELECT * FROM (VALUES ${values}) AS k(PO_NO, PO_TYPE, position)
+    `, keys))
         .with('GrItems', db.raw(`
           SELECT gr.PO_NO, gr.TRK_TYPE, gr.COMP_CODE, gr.WMS_ASN_NO, gr.jo_status,
             gr.ismatch, gr.QTYGR, gr.doc_num
@@ -91,8 +164,7 @@ class PoModel extends BaseModel {
           FROM GrItems GROUP BY PO_NO, TRK_TYPE, COMP_CODE
         `))
         .with('GrSubmit', db.raw(`
-          SELECT 
-          PO_NO, TRK_TYPE,
+          SELECT PO_NO, TRK_TYPE,
             MAX(CASE WHEN jo_status <> 3 OR jo_status IS NULL THEN 1 ELSE 0 END) AS canSubmit
           FROM GrItems GROUP BY PO_NO, TRK_TYPE
         `))
@@ -127,46 +199,18 @@ class PoModel extends BaseModel {
           FROM (SELECT DISTINCT PO_NO, TRK_TYPE, doc_num FROM GrItems WHERE doc_num IS NOT NULL) u
           GROUP BY PO_NO, TRK_TYPE
         `))
-        .from(documents.as('documents'));
+        .from(documents.as('documents'))
+        .orderBy('position');
 
-      const sortColumns = {
-        uploadAt: 'created_at',
-        docDelDate: 'delDate',
-        companyId: 'docNum',
-        status: db.raw("JSON_VALUE(compStatus, '$[0].uploadStatus')"),
-        compCode: db.raw("JSON_VALUE(compStatus, '$[0].compCode')"),
-      };
-      const column = sortColumns[options.sortBy as keyof typeof sortColumns] ?? options.sortBy;
-      list.orderBy(column, options.sortOrder);
-      if (column !== 'docNum') list.orderBy('docNum');
-      if (column !== 'trkType') list.orderBy('trkType');
-
-      type PoRow = Omit<PoDocument, 'compStatus' | 'grNo'> & {
-        compStatus: string | null;
-        grNo: string | null;
-      };
-      const count = headers.clone().from(source.clone().select('t1.PO_NO').as('matched'))
-        .select(db.raw('COUNT_BIG(*) AS totalRecord'));
-      const [rows, counts] = await Promise.all([
-        this.queryDocumentList<PoRow>(list.offset((page - 1) * limit).limit(limit), signal),
-        unpaged ? [] : this.queryDocumentList<{ totalRecord: number | string }>(count, signal),
-      ]);
-      const data = rows.map(({ compStatus, grNo, ...row }) => ({
-        ...row,
-        compStatus: compStatus ? JSON.parse(compStatus) : [],
-        grNo: grNo ? JSON.parse(grNo) : [],
-      }));
-      const totalRecord = unpaged ? data.length : Number(counts[0].totalRecord);
-      return {
-        data, page, limit: unpaged ? data.length : limit,
-        totalRecord, totalPage: Math.ceil(totalRecord / limit),
-      };
-    } catch (error: unknown) {
-      if (!signal?.aborted) logger.error(`Error in load List Po: ${String(error)}`);
-      throw error;
-    }
+    const details = await this.queryDocumentList<PoDetailRow>(list, signal);
+    return details.map(({ position, compStatus, grNo, canSubmit }) => ({
+      ...rows[position],
+      compStatus: compStatus ? JSON.parse(compStatus) : [],
+      grNo: grNo ? JSON.parse(grNo) : [],
+      canSubmit,
+    }));
   }
-
+  
   static async checkExistDocSap( 
     company: typedbName, 
     operator:  '='|'in'|'like'|'between', 

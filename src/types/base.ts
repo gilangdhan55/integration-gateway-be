@@ -98,3 +98,8 @@ export interface IDocumentLatest {
   uploadTime: string;
   uploadAt:string;
 }
+
+export interface IVendor {
+  vendorCode: string;
+  vendorName: string;
+}

@@ -4,9 +4,9 @@ import BaseService from './BaseService.js';
 import { poDataSchemas } from "../schemas/po.schema.js";
 import type { LoadPoPayload } from "../schemas/global.schema.js";
 import { typedbName, typeCompany, docCodeTypes, docUploadPayload, IdocNumValidationResult, trkTypInbound } from "../types/base.js";
-import {   ILocalPo, IPoColdspace, IPOlocalKeyDelete, IPoUpload, IPoValidationDoc, IResDetailItems } from "../types/po.js";
+import { PoDocument, ILocalPo, IPoColdspace, IPOlocalKeyDelete, IPoUpload, IPoValidationDoc, IResDetailItems } from "../types/po.js";
 import { AppError } from "../utils/AppError.js";
-import ItemModel from "../models/api/ItemModel.js"; 
+import ItemModel from "../models/api/ItemModel.js";
 import { itemService } from "./item.service.js";
 import { generateFileNameTxt, groupPoByOrderType, mappingTxtPO, saveFiles } from "../helper/ftp-helper.js";
 import { IFileName, IResulUploadFIle } from "../types/ftp.js";
@@ -14,9 +14,14 @@ import { IItemSap } from "../types/item.js";
 
 class PoService extends BaseService {
   async loadListPo(options: LoadPoPayload, signal?: AbortSignal) {
-    const dbSap = dbName[options.companyId];
-    
-    return PoModel.loadListPo(options, dbSap, signal);
+    const header = await PoModel.loadListPo(options, options.dbName, signal);
+    const data: PoDocument[] = [];
+    // Two SQL parameters per document, below SQL Server's 2100 parameter limit.
+    for (const batch of chunkArray(header.data, 1000)) {
+      const details = await PoModel.loadPoDetails(options.companyId, batch, signal);
+      data.push(...details);
+    }
+    return { ...header, data };
   }
 
   async searchDocuments(

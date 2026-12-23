@@ -16,7 +16,7 @@ class AsnModel extends BaseModel {
     signal?: AbortSignal
   ): Promise<ILoadAsnDocuments> {
     const db        = this.db;
-    const companyDb = dbName[options.companyId];
+    const companyDb = options.dbName;
     const dateFrom    = options.dateFrom
       ? '>= CONVERT(date, ?, 23)'
       : '> DATEADD(day, -30, CAST(GETDATE() AS date))';

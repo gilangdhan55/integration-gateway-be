@@ -1,3 +1,4 @@
+import type { AuthenticatedUser } from '../types/auth.js';
 import { z } from 'zod';
 import { allowedOrderTypeDoc } from '../types/base.js';
 
@@ -28,9 +29,10 @@ export const loadDocSchemePayload = z.object({
     'status', 'companyId', 'compCode', 'docNum', 'trkType', 'docDate',
     'docDelDate', 'vendor', 'vendorName', 'noReff', 'uploadAt', 'created_at'
   ]).default('uploadAt'),
-  companyId: companyIdSchema,
   sortOrder: z.string().trim().toLowerCase().pipe(z.enum(['asc', 'desc'])).default('desc'),
 }).refine(hasSafePaginationOffset, paginationOffsetError);
+
+type DocumentContext = Pick<AuthenticatedUser, 'companyId' | 'dbName'>;
 
 export type LoadDocPayload = z.infer<typeof loadDocSchemePayload>;
 
@@ -39,17 +41,22 @@ export const loadDoSchemePayload = loadDocSchemePayload.safeExtend({
   dateTo: z.iso.date().optional(),
 });
 
-export type LoadDoPayload = z.infer<typeof loadDoSchemePayload>;
+export type LoadDoPayload = z.infer<typeof loadDoSchemePayload> & DocumentContext;
 
 export const loadPoSchemePayload = z.object({
   ...loadDoSchemePayload.shape,
+  docNum: z.string().trim().nullish(),
+  noReff: z.string().trim().nullish(),
+  docDate: z.iso.date().nullish(),
+  delDate: z.iso.date().nullish(),
+  vendor: z.array(z.string().trim().min(1)).nullish(),
   search: loadDoSchemePayload.shape.search.nullable(),
   dateFrom: loadDoSchemePayload.shape.dateFrom.nullable(),
   dateTo: loadDoSchemePayload.shape.dateTo.nullable(),
   sortBy: z.enum([...loadDocSchemePayload.shape.sortBy.unwrap().options, 'delDate']).default('created_at'),
 }).refine(hasSafePaginationOffset, paginationOffsetError);
 
-export type LoadPoPayload = z.infer<typeof loadPoSchemePayload>;
+export type LoadPoPayload = z.infer<typeof loadPoSchemePayload> & DocumentContext;
 
 export const loadStoSchemePayload = z.object({
   ...loadDoSchemePayload.shape,
@@ -60,7 +67,7 @@ export const loadStoSchemePayload = z.object({
   ]).default('uploadAt'),
 }).refine(hasSafePaginationOffset, paginationOffsetError);
 
-export type LoadStoPayload = z.infer<typeof loadStoSchemePayload>;
+export type LoadStoPayload = z.infer<typeof loadStoSchemePayload> & DocumentContext;
 
 export const loadAsnSchemePayload = z.object({
   ...loadDoSchemePayload.shape,
@@ -70,7 +77,7 @@ export const loadAsnSchemePayload = z.object({
   ]).default('uploadAt'),
 }).refine(hasSafePaginationOffset, paginationOffsetError);
 
-export type LoadAsnPayload = z.infer<typeof loadAsnSchemePayload>;
+export type LoadAsnPayload = z.infer<typeof loadAsnSchemePayload> & DocumentContext;
 
 
 export const loadCombinechemePayload = z.object({
@@ -80,7 +87,7 @@ export const loadCombinechemePayload = z.object({
   ]).default('uploadAt'),
 }).refine(hasSafePaginationOffset, paginationOffsetError);
 
-export type LoadCombinePayload = z.infer<typeof loadCombinechemePayload>;
+export type LoadCombinePayload = z.infer<typeof loadCombinechemePayload> & DocumentContext;
 
 export const searchDocSchemePayload = z.object({
   docNum: z
@@ -133,7 +140,6 @@ export const detailDocSchemePayload = z.object({
   .trim()
   .min(9, 'docNum must be at least 9 characters long')
   .max(9, `docNum must be 1–9 digits, a "A-B" range, or comma-separated 1–9 digit numbers`),
-  companyId: companyIdSchema,
   orderType: orderTypeSchema,
   series: z.string().optional()
 });

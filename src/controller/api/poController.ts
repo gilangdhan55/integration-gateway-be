@@ -27,6 +27,8 @@ class poController extends BaseController {
     res.once('close', onClose);
     try {
       if (res.destroyed) return;
+      if (!req.auth) return this.sendError(res, "Login session not found", 401);
+      const { companyId, dbName } = req.auth;
       const parsed = loadPoSchemePayload.safeParse(req.body ?? {});
 
       if (!parsed.success) {
@@ -34,13 +36,16 @@ class poController extends BaseController {
         return;
       }
 
-      const result = await PoService.loadListPo(parsed.data, controller.signal);
+      const result = await PoService.loadListPo(
+        { ...parsed.data,
+          companyId,
+          dbName
+        },
+        controller.signal,
+      );
+      
       if (controller.signal.aborted) return;
 
-      if(!result) { 
-        return this.sendError(res, "List is empty", 404);
-      }
-       
       this.sendResponse(res, {
         message: "Success",
         status: true,

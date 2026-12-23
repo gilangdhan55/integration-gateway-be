@@ -29,6 +29,7 @@ function isAccessTokenPayload(
     typeof data.sub === 'number' && Number.isInteger(data.sub) && data.sub > 0 &&
     typeof data.username === 'string' && data.username.length > 0 &&
     changeCompanySchema.shape.companyId.safeParse(data.companyId).success &&
+    typeof data.dbName === 'string' && data.dbName.trim().length > 0 &&
     typeof data.sessionId === 'string' && data.sessionId.length > 0
   );
 }
@@ -98,23 +99,12 @@ export async function authenticate(
 
       return;
     }
- 
-    // const sessionStart = performance.now();
+  
     const session = await authModel.findActiveSession(
       decoded.sessionId,
       decoded.sub
     );
-    // console.log(session)
-
-    // const sessionMs = performance.now() - sessionStart;
-    // const authTotalMs = performance.now() - authStart;
-
-    // console.log("[AUTH TIMING]", {
-    //   jwtMs: Number(jwtMs.toFixed(2)),
-    //   sessionMs: Number(sessionMs.toFixed(2)),
-    //   authTotalMs: Number(authTotalMs.toFixed(2)),
-    // });
-
+     
     if (!session || session.companyId !== decoded.companyId) {
       res.status(401).json({
         message: 'Sesi login sudah tidak aktif. Silakan login kembali.',
@@ -129,7 +119,8 @@ export async function authenticate(
       userId: decoded.sub,
       username: decoded.username,
       companyId: decoded.companyId,
-      sessionId: decoded.sessionId
+      sessionId: decoded.sessionId,
+      dbName: decoded.dbName
     };
 
     next();
