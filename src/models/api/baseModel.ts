@@ -2,8 +2,9 @@ import { db } from "../../config/db.js";
 import { format } from "sql-formatter"; 
 import type { Knex } from "knex"; 
 import {env}  from "../../config/env.js";
-import { typeCompany, IDocumentStatus, ISummaryCount, ISummaryVolume, ICompany } from "../../types/base.js";
+import { typeCompany, IDocumentStatus, ISummaryCount, ISummaryVolume, ICompany, IDocumentLatest } from "../../types/base.js";
 import logger from "../../config/logger.js";
+import { getToday } from "../../helper/date-helper.js";
 
 interface SqlServerRequest {
   on(event: 'row', listener: (columns: { metadata: { colName: string }; value: unknown }[]) => void): void;
@@ -578,6 +579,100 @@ class baseModel {
         last30DaysDocGrPost: 0,
         typeDoc: 'asn'
       }
+    } 
+  }
+ 
+  static async documentLates(companyId: typeCompany) : Promise<IDocumentLatest[]|[]> {
+    try {
+      const db      = this.db;
+      const builder = db.raw(`
+      SELECT top 5 docType, docNum, trkType,   
+        case 
+          when is_new_outlet = 1 then 'Waiting Upload Outlet'
+          when is_new_sku = 1 then 'Waiting Upload Sku'
+          when is_success = 2 then 'Failed'
+          when is_success = 1 then 'Success'
+        else 'Waiting' end uploadStatus,
+        uploadAt
+        FROM (
+          SELECT 
+            'po' AS docType,
+            PO_NO AS docNum,
+            PO_TYPE AS trkType,
+            0 AS is_new_outlet,
+            MAX(is_new_sku) AS is_new_sku,
+            MAX(is_success) AS is_success,
+            MAX(created_at) AS uploadAt
+          FROM ??
+          WHERE COMPANY_ID = ? AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)
+          AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+          GROUP BY PO_NO, PO_TYPE
+
+          UNION ALL
+
+          SELECT 
+            'do' AS docType,
+            DO_NO AS docNum,
+            ORDER_TYPE AS trkType,
+            MAX(is_new_outlet) AS is_new_outlet,
+            MAX(is_new_sku) AS is_new_sku,
+            MAX(is_success) AS is_success,
+            MAX(created_at) AS uploadAt 
+          FROM ??
+          WHERE COMPANY_ID = ? AND is_cancel = 0
+            AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)
+            AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+          GROUP BY DO_NO, ORDER_TYPE
+
+          UNION ALL
+          
+          SELECT 
+            'sto' AS docType,
+            STO_NO AS docNum,
+            'N-STO' AS trkType,
+            0 AS is_new_outlet,
+            0 AS is_new_sku,
+            MAX(is_success) AS is_success,
+            MAX(created_at) AS uploadAt 
+          FROM ??
+          WHERE COMPANY_ID = ? AND is_cancel = 0
+            AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)
+            AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+          GROUP BY STO_NO, SERIES
+ 
+          UNION ALL
+          
+          SELECT 
+            'asn' AS docType,
+            ASN_DOC_NO AS docNum,
+            ASN_TYPE AS trkType,
+            0 AS is_new_outlet,
+            0 AS is_new_sku,
+            MAX(is_success) AS is_success,
+            MAX(created_at) AS uploadAt 
+          FROM ??
+          WHERE COMPANY_ID = ? AND created_at >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)
+            AND created_at <  DATEADD(month, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+          GROUP BY ASN_DOC_NO,ASN_TYPE, SERIES
+
+        ) AS x
+        ORDER BY uploadAt DESC;
+      
+      `, [
+        this.TB_PO, companyId, 
+        this.TB_DO, companyId, 
+        this.TB_STO, companyId, 
+        this.TB_ASN, companyId,  
+      ]);
+
+      const result = await this.query(builder); 
+      return result.map((item: IDocumentLatest) => ({
+        ...item,
+        uploadTime: getToday('hh:ii', item.uploadAt)
+      })) as IDocumentLatest[];
+    } catch (error: unknown) { 
+      logger.error(`Error in documentAsnoStatus: ${error}`);
+      return [];
     } 
   }
 }

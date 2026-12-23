@@ -1,4 +1,4 @@
-import { typeCompany, docTypes, IDocumentStatus, ISummaryCount, ISummaryVolume } from "../types/base.js";
+import { typeCompany, docTypes, IDocumentStatus, ISummaryCount, ISummaryVolume, IDocumentLatest } from "../types/base.js";
 import masterModel from "../models/api/master.js"; 
 import baseModel from "../models/api/baseModel.js";
 
@@ -25,6 +25,10 @@ class MasterService {
     ]);
     
     return result;
+  }
+
+  async documentLatest(companyId: typeCompany) : Promise<IDocumentLatest[]> {  
+    return await baseModel.documentLates(companyId); 
   }
   
 }

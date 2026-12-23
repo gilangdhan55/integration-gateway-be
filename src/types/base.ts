@@ -89,3 +89,12 @@ export interface IDocumentStatus {
   last30DaysDocGrPost: number;
   typeDoc: docCodeTypes;
 }
+
+export interface IDocumentLatest {
+  docType: docCodeTypes;
+  docNum:  string;
+  trkType: trkTypInbound | trkTypeOutbond;
+  uploadStatus: statusDoc;
+  uploadTime: string;
+  uploadAt:string;
+}

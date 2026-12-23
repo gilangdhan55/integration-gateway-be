@@ -3,4 +3,5 @@ export interface DateOption {
   weeks?: number;
   months?: number;
   years?: number;
+  assumeTimezone?: string;
 }

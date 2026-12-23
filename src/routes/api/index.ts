@@ -26,5 +26,6 @@ routesApiv1.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 routesApiv1.get("/sfrp/summary", authenticate, MasterController.summaryDocuments);
 routesApiv1.get("/sfrp/volume", authenticate, MasterController.volumeSummary);
 routesApiv1.get("/sfrp/document-status", authenticate, MasterController.documentStatus);
+routesApiv1.get("/sfrp/latest-document", authenticate, MasterController.documentLatest);
   
 export default routesApiv1;

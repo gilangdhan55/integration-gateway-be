@@ -153,13 +153,13 @@ class DoService extends BaseService {
       .map((item: IDoColdspace) => ({
         ...item, 
         is_success: isDevelopment || isAllowed ? 1 : isUpdateData ? 4 : null,
-        is_new_sku: isDevelopment && isAllowed ? 0 : 1,
-        is_new_outlet: isDevelopment && isAllowed ? 0 : 1,
+        is_new_sku: isDevelopment && isAllowed ? 0 : isUpdateData ? 1 : 0,
+        is_new_outlet: isDevelopment && isAllowed ? 0 : isUpdateData ? 1 : 0,
       })); 
 
       dataDo.push(...oksFiltered);
-    }
-     
+    } 
+    
     if (!isDevelopment || isAllowed) {
       await this.saveData(
         { 

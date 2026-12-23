@@ -17,6 +17,7 @@ const createDb = () => knex({
     options: {
       encrypt: DB_ENCRYPT === "true",
       trustServerCertificate: true, 
+      useUTC: false,
     }
   }, 
   pool: { 
