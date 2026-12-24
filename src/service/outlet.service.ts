@@ -28,7 +28,7 @@ export class outletService {
     for (const code of ["0","1"]) {
       txtFiles[code] = mappingTxtOutlet(outlet, code);
       
-      const nameFile = await generateFileNameMasterTxtSafe('MProdRDA', code == "1" ? 'Upd' : 'Ins', localInbox); 
+      const nameFile = await generateFileNameMasterTxtSafe('MCustRDA', code == "1" ? 'Upd' : 'Ins', localInbox); 
       fileName.push({ code, name: `${nameFile}.txt`}); 
     } 
       
