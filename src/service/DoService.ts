@@ -217,7 +217,7 @@ class DoService extends BaseService {
     const dataDo : IDoColdspace[]         = [];
     const fileNames : IFileName[]         = [];
     
-    const isDevelopment = this.NODE_ENV === "developments";
+    const isDevelopment = this.NODE_ENV === "development";
     const isAllowed = this.allowedSave.includes(companyId);
 
     for (const [key, dataGroup] of Object.entries(dataPre)) {
