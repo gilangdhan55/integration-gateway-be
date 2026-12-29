@@ -16,7 +16,7 @@ import { GroupAsnByOrderTypeResult, IAsnColdspace } from "../types/asn.js";
 import { getFilesByNamesSingle } from "../vendor/ftp/download.js";
 
 const  { NODE_ENV } = env;
-const allowedSave:Array<string>  = ['pandurasa_id'];
+const allowedSave:Array<string>  = ['pandurasa_id','triboga_id'];
 
 export async function saveFiles(
   folderPath: string,
