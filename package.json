@@ -12,7 +12,8 @@
     "tunnel:dev": "cloudflared tunnel --url http://localhost:1126",
     "generate:crypto": "node -e \"console.log(require('crypto').randomBytes(64).toString('hex'))\"",
     "swagger": "tsx swagger",
-    "checkdo:dev": "cross-env NODE_ENV=development node service/check/checkdo.js"
+    "checkdo:dev": "cross-env NODE_ENV=development node service/check/checkdo.js",
+    "checkdo:start": "cross-env NODE_ENV=production pm2 start service/check/checkdo.js --name checkdo"
   },
   "keywords": [],
   "author": "",
