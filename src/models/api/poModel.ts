@@ -409,11 +409,11 @@ class PoModel extends BaseModel {
         't1.SKU as itemCode',
         't2.itemName',
         't1.QTY as qty',
-        db.raw('CAST(CAST(t1.QTY as decimal(18,2)) / NULLIF(CAST(t3.conversionTo as decimal(18,2)),1) as decimal(18,2)) qtyCtn'),
+        db.raw('CAST(CAST(t1.QTY as decimal(18,2)) / NULLIF(CAST(t3.conversionTo as decimal(18,2)),0) as decimal(18,2)) qtyCtn'),
         db.raw('SUM(CASE WHEN t5.WMS_ASN_NO is null then 0 else t5.QTYGR end) qtyGr'),
         db.raw(`CAST(
           SUM(CASE WHEN t5.WMS_ASN_NO IS NULL THEN 0 ELSE t5.QTYGR END)
-          / NULLIF(CAST(t3.conversionTo AS decimal(18,2)), 1)
+          / NULLIF(CAST(t3.conversionTo AS decimal(18,2)), 0)
           AS decimal(18,2)
         ) AS qtyGrCtn`),
         db.raw(`(
@@ -423,11 +423,11 @@ class PoModel extends BaseModel {
             t5s.QTYGR qtyGr,
             CAST(
               t5s.QTYGR
-              / NULLIF(CAST(t3.conversionTo AS decimal(18,2)), 1)
+              / NULLIF(CAST(t3.conversionTo AS decimal(18,2)), 0)
               AS decimal(18,2)
             ) AS qtyGrCtn,
             CONVERT(DATE,CONCAT('20', LEFT(VFDAT,2), '-', SUBSTRING(VFDAT,3,2), '-', RIGHT(VFDAT,2)), 120) as expDate
-          FROM ${this.TB_GR} t5s 
+          FROM ${this.TB_GR} t5s (nolock)
           left join [WMS].dbo.View_Mst_ItemUomConversion t4s on t5s.SKU = t4s.itemCode
           WHERE 
             t5s.PO_NO = t1.PO_NO and 

@@ -156,9 +156,7 @@ class AsnModel extends BaseModel {
         FROM ?? t1 (NOLOCK)
         WHERE t1.ASN_TYPE = 'N-TY'
           AND t1.COMPANY_ID = ?
-          AND t1.ASN_DOC_NO = ?
-          AND CONVERT(date, t1.ASN_DATE, 23) > DATEADD(day, -30, CAST(GETDATE() AS date))
-          AND CONVERT(date, t1.ASN_DATE, 23) < DATEADD(day, 1, CAST(GETDATE() AS date))
+          AND t1.ASN_DOC_NO = ? 
         GROUP BY t1.is_success, t1.COMP_CODE, t1.ASN_DOC_NO, t1.ASN_TYPE, t1.ASN_DATE, t1.ETA, t1.GENCOMM
       ),
       GrAgg AS (
@@ -231,11 +229,10 @@ class AsnModel extends BaseModel {
         t2.cardName, t2.numAtCard, t1.comments, cj.compStatus, t3.seriesName, t1.uploadAt
     `, [
       this.TB_ASN, input.companyId, input.docNum, this.TB_GR,
-      `PKSRV-SAP.${companyDb}.dbo.ORRR`, `PKSRV-SAP.${companyDb}.dbo.NNM1`,
+      `[PKSRV-SAP].${companyDb}.dbo.ORRR`, `[PKSRV-SAP].${companyDb}.dbo.NNM1`,
     ]);
-
-    type HeaderRow = Omit<AsnDocument, 'compStatus'> & { compStatus: string | null };
-    const [header] = await this.queryDocumentList<HeaderRow>(query);
+ 
+    const [header] = await this.query(query);
     if (!header) return undefined;
     return { ...header, compStatus: header.compStatus ? JSON.parse(header.compStatus) : [] };
   }
