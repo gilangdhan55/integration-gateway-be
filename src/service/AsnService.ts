@@ -1,4 +1,4 @@
-import { chunkArray, deleteFiles, execVariableFtp, getFUllPath } from '../helper/app-helper.js';
+import { deleteFiles, execVariableFtp, getFUllPath } from '../helper/app-helper.js';
 import { generateFileNameTxtSafe, groupAsnByAsnType, mappingTxtAsn, saveFiles } from '../helper/ftp-helper.js';
 import type { AsnDocumentDetail } from '../types/asn.js';
 import AsnModel from '../models/api/asnModel.js';
@@ -346,29 +346,18 @@ class AsnService extends BaseService {
       };
     });
     
-    await AsnModel.deleteAsnLocal([...numberReset], company);
-    
-    // Insert new PO
-    const chunks        = chunkArray(newRows, 10);
-    const numberLogSet  = new Set(
-      numberLog.map(value => String(value))
-    );
+    const inserted = await AsnModel.replaceAsnLocal([...numberReset], newRows, company);
+    const numberLogSet = new Set(numberLog.map(value => String(value)));
 
-    for (const rows of chunks) {
-      const result = await AsnModel.insertAsnLocal(rows);
-      
-      if (!result) continue; 
+    for (const item of inserted) {
+      const key = String(item.ASN_DOC_NO);
 
-      for (const item of result) {
-        const key = String(item.ASN_DOC_NO);
-
-        if (!numberLogSet.has(key)) {
-          numberLogSet.add(key);
-          numberLog.push(item.ASN_DOC_NO);
-        }
+      if (!numberLogSet.has(key)) {
+        numberLogSet.add(key);
+        numberLog.push(item.ASN_DOC_NO);
       }
     }
- 
+
     await deleteFiles(folderPath, deletedFiles);  
   }
 

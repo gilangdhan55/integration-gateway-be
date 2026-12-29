@@ -212,41 +212,19 @@ class StoModel extends BaseModel {
     }
   }
 
-  static async deleteStoLocal(
-    input: IStolocalKeyDelete[], 
-    company: typeCompany
-  ) {
-    try {
-      if (!input?.length) return 0;
-      return await this.db(this.TB_STO)
-        .where('COMPANY_ID', company)
-        .andWhere(function () {
-          for (const r of input) {
-            this.orWhere(function () {
-              this.where('STO_NO', r.STO_NO)
-                .andWhere('STO_TYPE', r.STO_TYPE)
-                .andWhere('COMP_CODE', r.COMP_CODE);
-            });
-          }
-        })
-        .update({ is_cancel: 1 });
-    } catch (error: unknown) {
-      console.error("Error running update cancel DO:", error);
-      return null;
-    }
-  }
-  
-  static async insertStoLocal(
-    data: IStoColdspace[]
-  ): Promise<IAffectedInsertStoLocal[]|null> {
-    try {
-      const query = this.db(this.TB_STO).insert(data).returning(['id', 'COMPANY_ID' ,'STO_NO', 'STO_TYPE', 'STO_DATE', 'SERIES', 'SKU', 'COMPANY_ID']);
-
-      return query;
-    } catch (error: unknown) {
-      console.error("Error running insert DO Log:", error);
-      return null;
-    } 
+  static replaceStoLocal(
+    reset: IStolocalKeyDelete[],
+    data: IStoColdspace[],
+    company: typeCompany,
+  ): Promise<IAffectedInsertStoLocal[]> {
+    return this.replaceLocalDocuments({
+      table: this.TB_STO,
+      company,
+      keys: reset.map(({ STO_NO, STO_TYPE, COMP_CODE }) => ({ STO_NO, STO_TYPE, COMP_CODE })),
+      rows: data,
+      returning: ['id', 'COMPANY_ID', 'STO_NO', 'STO_TYPE', 'STO_DATE', 'SERIES', 'SKU'],
+      removal: 'cancel',
+    });
   }
 
   static async headerDocumentSto(input: docUploadPayload): Promise<HeaderStoDocument | undefined> {

@@ -32,6 +32,8 @@ export const env = {
   TB_ASN: process.env.TB_ASN ?? 'r_asn_coldspace',
   TB_STO: process.env.TB_STO ?? 'r_sto_coldspace',
   TB_PO: process.env.TB_PO ?? 'r_po_coldspace_dev',
+  TB_NOTIF: process.env.TB_NOTIF || (NODE_ENV === 'production' ? 'Tx_Notification' : 'Tx_Notification_dev'),
+  TB_NOTIF_READ: process.env.TB_NOTIF_READ || (NODE_ENV === 'production' ? 'Tx_NotificationRead' : 'Tx_NotificationRead_dev'),
   TB_DO: process.env.TB_DO ?? 'r_do_coldspace_dev',
   TB_GR: process.env.TB_GR ?? 'r_grpo_coldspace',
   TB_DN: process.env.TB_DN ?? 'r_dn_coldspace',

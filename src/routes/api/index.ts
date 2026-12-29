@@ -11,9 +11,15 @@ import combineRoute from "./combine.js";
 import { authenticate } from "../../middleware/authenticate.js";
 import sseRoutes from "./sse.js";
 import masterRoutes from "./master.js";
+import notifications from "../../controller/api/notificationController.js";
+import autoRoutes from "./auto.js";
 
 const routesApiv1 = express.Router(); 
  
+routesApiv1.get("/notifications", authenticate, notifications.list);
+routesApiv1.get("/notifications/unread-count", authenticate, notifications.unreadCount);
+routesApiv1.patch("/notifications/read-all", authenticate, notifications.readAll);
+routesApiv1.patch("/notifications/:id/read", authenticate, notifications.read);
 routesApiv1.use("/sse", sseRoutes);
 routesApiv1.use("/auth", authRoutes);
 routesApiv1.use("/company", authRoutes);
@@ -22,12 +28,13 @@ routesApiv1.use("/po", poRoutes);
 routesApiv1.use("/do", doRoutes);
 routesApiv1.use("/sto", stoRoutes);
 routesApiv1.use("/asn", asnRoutes);
+routesApiv1.use("/auto", autoRoutes);
 routesApiv1.use("/combine", combineRoute);
-routesApiv1.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 routesApiv1.use("/master", masterRoutes);
 routesApiv1.get("/sfrp/summary", authenticate, MasterController.summaryDocuments);
 routesApiv1.get("/sfrp/volume", authenticate, MasterController.volumeSummary);
 routesApiv1.get("/sfrp/document-status", authenticate, MasterController.documentStatus);
 routesApiv1.get("/sfrp/latest-document", authenticate, MasterController.documentLatest);
+routesApiv1.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
   
 export default routesApiv1;

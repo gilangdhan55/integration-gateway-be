@@ -64,7 +64,7 @@ app.use(
 app.get('/health', (_, res: Response) => {
   res.json({
     success: true,
-    message: 'WMS 2 API Running'
+    message: 'API Running'
   });
 });
  

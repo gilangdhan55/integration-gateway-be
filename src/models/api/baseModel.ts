@@ -5,6 +5,7 @@ import {env}  from "../../config/env.js";
 import { typeCompany, IDocumentStatus, ISummaryCount, ISummaryVolume, ICompany, IDocumentLatest } from "../../types/base.js";
 import logger from "../../config/logger.js";
 import { getToday } from "../../helper/date-helper.js";
+import { chunkArray, sleep } from "../../helper/app-helper.js";
 
 interface SqlServerRequest {
   on(event: 'row', listener: (columns: { metadata: { colName: string }; value: unknown }[]) => void): void;
@@ -77,6 +78,60 @@ class baseModel {
   protected static TB_DN  = env.TB_DN ?? "r_dn_coldspace";
   private static NODE_ENV = env.NODE_ENV;
   protected static db = db;
+
+  protected static async replaceLocalDocuments<Result>({
+    table,
+    company,
+    keys,
+    rows,
+    returning,
+    removal,
+    beforeCommit,
+  }: {
+    table: string;
+    company: typeCompany;
+    keys: Record<string, string | number>[];
+    rows: object[];
+    returning: string[];
+    removal: 'delete' | 'cancel';
+    beforeCommit?: (trx: Knex.Transaction) => Promise<void>;
+  }): Promise<Result[]> {
+    const chunks = chunkArray(rows, 10);
+    const maxRetries = 3;
+
+    for (let retries = 0; ; retries++) {
+      try {
+        return await this.db.transaction(async (trx) => {
+          if (keys.length) {
+            const previous = trx(table)
+              .where('COMPANY_ID', company)
+              .andWhere(function () {
+                for (const key of keys) this.orWhere(key);
+              });
+
+            if (removal === 'delete') await previous.del();
+            else await previous.update({ is_cancel: 1 });
+          }
+
+          const inserted: Result[] = [];
+          for (const chunk of chunks) {
+            const result = await trx(table).insert(chunk).returning(returning);
+            inserted.push(...result);
+          }
+          await beforeCommit?.(trx);
+          return inserted;
+        });
+      } catch (error: unknown) {
+        const sqlError = error as { number?: number; originalError?: { number?: number } } | null;
+        const isDeadlock = sqlError?.number === 1205 || sqlError?.originalError?.number === 1205;
+        if (!isDeadlock || retries >= maxRetries) throw error;
+
+        const delayMs = 250 * 2 ** retries + Math.floor(Math.random() * 250);
+        logger.warn({ table, company, retry: retries + 1, delayMs }, 'Retrying document replacement after SQL Server deadlock');
+        await sleep(delayMs);
+      }
+    }
+  }
 
 
   private static formatDebugSql(

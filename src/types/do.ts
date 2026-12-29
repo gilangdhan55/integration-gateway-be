@@ -1,4 +1,4 @@
-import type { typedbName, typeCompany, operatorExec, statusDoc, trkTypeOutbond, typeCompCode } from "./base.js";
+import type { typedbName, typeCompany, operatorExec, statusDoc, trkTypeOutbond, typeCompCode, trkTypeDocType } from "./base.js";
 
 export type DoType = 'ITEM' | 'BUND' | 'SMPL' | 'LSTG' | 'RPLC' | 'PROD';
 
@@ -19,11 +19,12 @@ export interface DoDocument {
 export interface DoCompanyStatus {
   compCode?: typeCompCode;
   plNumber: string;
-  uploadStatus: statusDoc;
+  uploadStatus: statusDoc | 'History Error';
   dnStatus: 'Posted Sap' | 'Partial / DN Not match' | 'DN Arrived' | 'Waiting DN';
 }
 
 export type DoDocumentRow = Omit<DoDocument, 'compStatus'> & {
+  series: string;
   compStatus: string | null;
 };
 
@@ -54,7 +55,7 @@ export interface DoDocumentDetail extends DoDocument {
 }
 
 export interface ILoadDoDocuments {
-  data: DoDocument[];
+  data: (DoDocument & { series: string })[];
   page: number;
   limit: number;
   totalRecord: number;
@@ -66,6 +67,9 @@ export interface IDoValidationDoc {
   ORDER_TYPE: DoType;
   LINE_NO: number;
   SERIES: string;
+  OUTLETID: string;
+  SKU: string;
+  SITE: string;
 }
 
 export interface IDoColdspace { 
@@ -119,6 +123,13 @@ export interface ILocalDo {
   SERIES: string;
 }
 
+export interface ILocalLastUploadDo {
+  DO_NO: number;
+  ORDER_TYPE: trkTypeOutbond; 
+  COMPANY_ID: typeCompany; 
+  created_by: string; 
+}
+
 export type GroupedDo = Record<string, Record<string, IDoColdspace[]>>;
 
 export interface GroupDoByOrderTypeResult {
@@ -157,5 +168,52 @@ export type doValidationDoc = (
   company: typedbName, 
   operator:  operatorExec, 
   docNum : string,  
-  docNumTo: string | null
+  docNumTo: string | null,
+  compCode: string | null
 ) => Promise<IDoValidationDoc[] | undefined>;
+
+export interface IProgresCheckDo {
+  compCode: string;
+  COMP_CODE: number;
+  DO_NO: number | string;
+  name_file: string;
+  created_at: string;
+  is_success: null | number;
+  ORDER_TYPE: trkTypeOutbond;
+  is_cancel: 0 | 1;
+  created_at_time: string;
+  is_new_sku: 0 | 1
+  is_new_outlet: 0 | 1;
+  OUTLETID: string;
+  SERIES: string;
+  type: string;
+  total_upload: number;
+  companyId: typeCompany;
+}
+
+export interface IUpdateDoPayload {
+  docNum: string;
+  trkType: DoType;
+  series: string;
+  companyId: typeCompany;
+  fileName: string;
+  isSuccess: number;
+  uploadAt: string;
+  compCode: string;
+  userId: string | number;
+}
+
+export interface ICheckUpdMasterDo {
+  companyId: typeCompany;
+  trkType: trkTypeDocType;
+  series: string;
+  docNum: string; 
+  orderType: trkTypeDocType;
+  compCode: typeCompCode;
+}
+
+export interface ICheckUpdMasterDoResult extends ICheckUpdMasterDo{ 
+  isOutletCreated: boolean;
+  isSkuCreated: boolean;
+}
+

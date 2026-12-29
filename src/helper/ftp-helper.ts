@@ -3,7 +3,7 @@ import fs from "fs";
 import { promises as fsp } from "fs";
 import { IItemSap } from "../types/item.js";
 import { getToday } from "./date-helper.js";
-import { IFileName, IResulUploadFIle } from "../types/ftp.js";
+import { IFileFtp, IFileName, IResulUploadFIle } from "../types/ftp.js";
 import { env } from '../config/env.js';
 import { uploadFile } from "../vendor/ftp/upload.js";
 import logger from "../config/logger.js";
@@ -13,6 +13,7 @@ import { IOutletSap } from "../types/outlet.js";
 import { GroupDoByOrderTypeResult, IDoColdspace } from "../types/do.js";
 import { GroupStoByOrderTypeResult, IStoColdspace } from "../types/sto.js";
 import { GroupAsnByOrderTypeResult, IAsnColdspace } from "../types/asn.js";
+import { getFilesByNamesSingle } from "../vendor/ftp/download.js";
 
 const  { NODE_ENV } = env;
 const allowedSave:Array<string>  = ['pandurasa_id'];
@@ -39,7 +40,7 @@ export async function saveFiles(
     await fsp.writeFile(filePath, dataTxt);
     
     let result;
-    if(NODE_ENV === "development" || !allowedSave.includes(companyId)){
+    if(NODE_ENV === "developments" || !allowedSave.includes(companyId)){
       result =  {
         status: true,
         message: `File ${docNo} - ${file.name} tidak di upload karna sedang di mode staging`,
@@ -390,7 +391,9 @@ export const groupStoByOrderType = (ftpData: IStoColdspace[]) : GroupStoByOrderT
   return { dataPre, dataOri };
 }
 
-export const groupAsnByAsnType = (ftpData: IAsnColdspace[]) :  GroupAsnByOrderTypeResult=> {
+export const groupAsnByAsnType = (
+  ftpData: IAsnColdspace[]
+) :  GroupAsnByOrderTypeResult=> {
   const dataPre: Record<string, Record<string, IAsnColdspace[]>> = {};
   const dataOri: Record<string, Record<string, IAsnColdspace[]>> = {};
 
@@ -439,3 +442,19 @@ export const groupAsnByAsnType = (ftpData: IAsnColdspace[]) :  GroupAsnByOrderTy
 
   return { dataPre, dataOri };
 }
+
+export const ftpGetFileName = async (
+  remoteFolder: string,
+  nameFile: string
+): Promise<
+  | { status: true; data: IFileFtp }
+  | { status: false; message: string }
+> => {
+  const files = await getFilesByNamesSingle(remoteFolder, nameFile);
+
+  if (!files) {
+    return { status: false, message: 'File not found' };
+  }
+
+  return { status: true, data: files };
+};

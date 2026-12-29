@@ -1,6 +1,6 @@
 import type { AuthenticatedUser } from '../types/auth.js';
 import { z } from 'zod';
-import { allowedOrderTypeDoc } from '../types/base.js';
+import { allowedCompanCode, allowedCompanyId, allowedOrderTypeDoc } from '../types/base.js';
 
 const orderTypeByLowercase = new Map(allowedOrderTypeDoc.map(value => [value.toLowerCase(), value]));
 const orderTypeSchema = z.string().trim().min(1, 'orderType is required').toLowerCase()
@@ -122,6 +122,14 @@ export const uploadDocSchemePayload = z.object({
   .max(9, `docNum must be 1–9 digits, a "A-B" range, or comma-separated 1–9 digit numbers`), 
   orderType: orderTypeSchema,
 });
+
+export const reuploadDocSchemePayload = z.object({ 
+  companyId: z.enum(allowedCompanyId),
+  compCode: z.enum(allowedCompanCode),
+  trkType: z.enum(allowedOrderTypeDoc), 
+  series: z.string().min(5, 'SERIES is Required').transform(val => val.replace(/\s/g, '').toUpperCase()),
+}).merge(uploadDocSchemePayload);
+ 
  
 export const combineDetailSchema = z.object({
   docNum: z.string().trim().regex(/^\d{9}$/), 
@@ -140,3 +148,7 @@ export const detailDocSchemePayload = z.object({
 });
 
 
+
+export const reuploadDocSchemePayloads = z
+  .array(reuploadDocSchemePayload)
+  .min(1, "Minimum 1 row data")

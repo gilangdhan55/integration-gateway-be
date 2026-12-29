@@ -31,3 +31,8 @@ export interface IItemSap {
   name_file_old: string[];
   is_update: number;
 }
+
+export interface ISkuCreated {
+  isExists: 0 | 1;
+  sku: string;
+}

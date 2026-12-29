@@ -30,7 +30,10 @@ export const lockTransaction = async (trx: Knex.Transaction, lockKey: string) =>
   }
 };
 
-export const execDo = (trkType: trkTypeDocType, documentCode: docCodeTypes) : string | undefined => {
+export const execDo = (
+  trkType: trkTypeDocType, 
+  documentCode: docCodeTypes
+) : string | undefined => {
   const filterTrkType = trkType.toLowerCase();
 
   if(filterTrkType === 'item' && documentCode == 'do') return 'sp_do_item';
@@ -38,7 +41,9 @@ export const execDo = (trkType: trkTypeDocType, documentCode: docCodeTypes) : st
   if(filterTrkType ==='rplc' && documentCode == 'do') return 'sp_do_rplc';
   if(filterTrkType === 'prod-s' && documentCode == 'do') return 'sp_do_prod_standart';
   if(filterTrkType === 'prod-d' && documentCode == 'do') return 'sp_do_prod_disassembly';
+
   if(filterTrkType === 'sto' && documentCode == 'sto') return 'sp_sto';
+  
   if(filterTrkType === 'n-ty' && documentCode == 'asn') return 'sp_asn_retur';
   if(filterTrkType === 'prod-s' && documentCode == 'asn') return 'sp_asn_prod_standart';
   if(filterTrkType === 'prod-d' && documentCode == 'asn') return 'sp_asn_prod_disassembly';

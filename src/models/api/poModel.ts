@@ -300,36 +300,19 @@ class PoModel extends BaseModel {
     return result  
   }
  
-  static async insertPoLocal(data: IPoColdspace[]): Promise<IAffectedInsertPoLocal[]|null> {
-    try {
-      const query = this.db(this.TB_PO).insert(data).returning(['id', 'COMPANY_ID' ,'PO_NO', 'PO_DATE', 'vendor', 'SKU', 'SKU_1', 'PO_DEL']);
-
-      return query;
-    } catch (error: unknown) {
-      console.error("Error running insert PO Log:", error);
-      return null;
-    } 
-  }
-
-  static async deletePoLocal(input: IPOlocalKeyDelete[], company: typeCompany) {
-    try {
-      if (!input?.length) return 0;
-      return await this.db(this.TB_PO)
-      .where('COMPANY_ID', company)
-      .andWhere(function () {
-        for (const r of input) {
-          this.orWhere(function () {
-            this.where('PO_NO', r.PO_NO)
-              .andWhere('PO_TYPE', r.PO_TYPE)
-              .andWhere('COMP_CODE', r.COMP_CODE);
-          });
-        }
-      })
-      .del(); 
-    } catch (error: unknown) {
-      console.error("Error running delete PO Log:", error);
-      return null;
-    } 
+  static replacePoLocal(
+    reset: IPOlocalKeyDelete[],
+    data: IPoColdspace[],
+    company: typeCompany,
+  ): Promise<IAffectedInsertPoLocal[]> {
+    return this.replaceLocalDocuments({
+      table: this.TB_PO,
+      company,
+      keys: reset.map(({ PO_NO, PO_TYPE, COMP_CODE }) => ({ PO_NO, PO_TYPE, COMP_CODE })),
+      rows: data,
+      returning: ['id', 'COMPANY_ID', 'PO_NO', 'PO_DATE', 'vendor', 'SKU', 'SKU_1', 'PO_DEL'],
+      removal: 'delete',
+    });
   }
 
   static async headerDocumentPo(

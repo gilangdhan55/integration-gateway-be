@@ -36,7 +36,7 @@ class CombineService extends BaseService {
     
     const handlersDo: Record<string, combineValidationDocDo> = {
       "PROD": (c, o, d, t, s) => DoModel.checkExistProd(c, o, d, t, s),  
-      "RPLC": (c, o, d, t) => DoModel.checkExistDoItSap(c, o, d, t),  
+      "RPLC": (c, o, d, t, s) => DoModel.checkExistDoItSap(c, o, d, t, s),
     }
     
     const submitAsn = handlersAsn[splitOrder[0]];
@@ -54,7 +54,7 @@ class CombineService extends BaseService {
 
     const [resultAsn, resultDo]  = await Promise.all([
       submitAsn(dbName, operator, docNumCondition, docNumConditionTo, typeOrder),
-      submitDo(dbName, operator, docNumCondition, docNumConditionTo, typeOrder)
+      submitDo(dbName, operator, docNumCondition, docNumConditionTo, typeOrder, null)
     ]);  
     
     if (!resultAsn || resultAsn.length === 0 || !resultDo || resultDo.length === 0) {

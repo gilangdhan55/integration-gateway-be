@@ -492,43 +492,21 @@ class AsnModel extends BaseModel {
     }
   }
 
-  static async deleteAsnLocal(
-    input: IAsnlocalKeyDelete[], 
-    company: typeCompany
-  ) {
-    try {
-      if (!input?.length) return 0;
-      return await this.db(this.TB_ASN)
-        .where('COMPANY_ID', company)
-        .andWhere(function () {
-          for (const r of input) {
-            this.orWhere(function () {
-              this.where('ASN_DOC_NO', r.ASN_DOC_NO)
-                .andWhere('ASN_TYPE', r.ASN_TYPE)
-                .andWhere('COMP_CODE', r.COMP_CODE);
-            });
-          }
-        })
-        .del();
-    } catch (error: unknown) {
-      console.error("Error running update cancel ASN:", error);
-      return null;
-    }
+  static replaceAsnLocal(
+    reset: IAsnlocalKeyDelete[],
+    data: IAsnColdspace[],
+    company: typeCompany,
+  ): Promise<IAffectedInsertAsnLocal[]> {
+    return this.replaceLocalDocuments({
+      table: this.TB_ASN,
+      company,
+      keys: reset.map(({ ASN_DOC_NO, ASN_TYPE, COMP_CODE }) => ({ ASN_DOC_NO, ASN_TYPE, COMP_CODE })),
+      rows: data,
+      returning: ['id', 'COMPANY_ID', 'ASN_DOC_NO', 'ASN_TYPE', 'ASN_DATE', 'SITE', 'SKU'],
+      removal: 'delete',
+    });
   }
 
-  static async insertAsnLocal(
-    data: IAsnColdspace[]
-  ): Promise<IAffectedInsertAsnLocal[]|null> {
-    try {
-      const query = this.db(this.TB_ASN).insert(data).returning(['id', 'COMPANY_ID' ,'ASN_DOC_NO', 'ASN_TYPE', 'ASN_DATE', 'SITE', 'SKU']);
-
-      return query;
-    } catch (error: unknown) {
-      console.error("Error running insert ASN Log:", error);
-      return null;
-    } 
-  }
-  
 }
 
 export default AsnModel;

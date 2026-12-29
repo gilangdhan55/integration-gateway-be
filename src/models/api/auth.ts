@@ -93,6 +93,16 @@ class AuthModel extends BaseModel {
     }
   }
 
+  static async activeSessionIdsForCompany(companyId: string, signal?: AbortSignal): Promise<Set<string>> {
+    const query = this.db('dbo.Tx_UserSession')
+      .where('CompanyId', companyId)
+      .whereNull('RevokedAt')
+      .where('ExpiresAt', '>', new Date())
+      .select('Id');
+    const rows = await this.queryDocumentList<{ Id: string }>(query, signal);
+    return new Set(rows.map(row => row.Id.toLowerCase()));
+  }
+
   static async findActiveSession(
     sessionId: string,
     userId: string | number,

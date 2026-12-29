@@ -353,29 +353,18 @@ class PoService extends BaseService {
       };
     });
     
-    await PoModel.deletePoLocal([...numberReset], company);
-    
-    // Insert new PO
-    const chunks        = chunkArray(newRows, 10);
-    const numberLogSet  = new Set(
-      numberLog.map(value => String(value))
-    );
+    const inserted = await PoModel.replacePoLocal([...numberReset], newRows, company);
+    const numberLogSet = new Set(numberLog.map(value => String(value)));
 
-    for (const rows of chunks) {
-      const result = await PoModel.insertPoLocal(rows);
-      
-      if (!result) continue; 
+    for (const item of inserted) {
+      const key = String(item.PO_NO);
 
-      for (const item of result) {
-        const key = String(item.PO_NO);
-
-        if (!numberLogSet.has(key)) {
-          numberLogSet.add(key);
-          numberLog.push(item.PO_NO);
-        }
+      if (!numberLogSet.has(key)) {
+        numberLogSet.add(key);
+        numberLog.push(item.PO_NO);
       }
     }
- 
+
     await deleteFiles(folderPath, deletedFiles); 
 
   }

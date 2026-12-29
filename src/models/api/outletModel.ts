@@ -1,6 +1,6 @@
 import logger from '../../config/logger.js';
 import { typedbName } from '../../types/base.js';
-import { IOutletSap } from '../../types/outlet.js';
+import { IOutletLocal, IOutletSap } from '../../types/outlet.js';
 import BaseModel from './baseModel.js';  
   
 class OutletModel extends BaseModel {
@@ -86,6 +86,23 @@ class OutletModel extends BaseModel {
       logger.error(`Error in getLocalPoData : ${String(error)}`);
       throw error;
     }
+  }
+
+  static async getOutletLocal(
+    site: string[],  
+  ) : Promise<IOutletLocal[]> {  
+    const db        = this.db;  
+    const bindings  = [...site];
+    
+    const builder = db('ms_customer_cs')
+    .distinct()
+    .select([
+      'Ship_Point_ID as [site]',
+      'Outlet_ID as outletId'
+    ])
+    .whereIn('Ship_Point_ID', bindings);
+
+    return this.query(builder); 
   }
 }
 

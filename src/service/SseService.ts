@@ -1,4 +1,6 @@
 import { Response } from 'express';
+import authModel from '../models/api/auth.js';
+import logger from '../config/logger.js';
 
 interface ISseClient {
   userId: number;
@@ -76,21 +78,25 @@ class SseService {
     /**
      * Kirim ke semua user dalam company
      */
-  sendToCompany(
+  async sendToCompany(
     companyId: string,
     event: string,
     data: unknown,
-  ): number {
+    signal?: AbortSignal,
+  ): Promise<number> {
+    if (!this.clients.size) return 0;
+    const sessions = await authModel.activeSessionIdsForCompany(companyId, signal);
+    signal?.throwIfAborted();
     let sent = 0;
-
-    for (const client of this.clients.values()) {
-      if (client.companyId !== companyId) {
-        continue;
+    for (const client of this.clients) {
+      if (!sessions.has(client.sessionId.toLowerCase())) continue;
+      if (client.response.destroyed || client.response.writableEnded) continue;
+      try {
+        this.write(client, event, data);
+        sent++;
+      } catch (error) {
+        logger.error(`SSE write failed for ${event}: ${String(error)}`);
       }
-
-      this.write(client, event, data);
-
-      sent++;
     }
 
     return sent;

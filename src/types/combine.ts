@@ -54,7 +54,8 @@ export type combineValidationDocDo = (
   operator:  operatorExec, 
   docNum : string,  
   docNumTo: string | null,
-  type: 's' | 'd' | undefined
+  type?: string | undefined,
+  compCode?: string | null | undefined
 ) => Promise<IDoValidationDoc[] | undefined>;
  
 export interface BatchItemDn {    

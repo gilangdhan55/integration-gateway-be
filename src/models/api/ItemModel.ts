@@ -1,6 +1,6 @@
 import logger from '../../config/logger.js';
 import { typedbName } from '../../types/base.js';
-import { IItemSap } from '../../types/item.js';
+import { IItemSap, ISkuCreated } from '../../types/item.js';
 import BaseModel from './baseModel.js';  
   
 class ItemModel extends BaseModel {
@@ -124,9 +124,36 @@ class ItemModel extends BaseModel {
         
       return await rows; 
     } catch (error: unknown) {
-      logger.error(`Error in getLocalPoData : ${String(error)}`);
+      logger.error(`Error in getProductSap : ${String(error)}`);
       throw error;
     }
+  }
+  
+  static async getExistsSku(
+    sku: string[],  
+  ) : Promise<ISkuCreated[] > { 
+    const db  = this.db; 
+      
+    const cteSku = sku.map((_row: string) => `(?)`).join(', '); 
+    const bindings = [...sku];
+    
+    const builder = db.raw(`
+      WITH cekSku(sku) AS (
+        SELECT *
+        FROM (VALUES ${cteSku}) v(sku)
+      )
+      SELECT 
+        distinct
+        c.sku,
+        CASE 
+          WHEN r.Customer_Plu_Code IS NULL THEN 0 
+          ELSE 1
+        END AS isExists
+      FROM cekSku c
+      LEFT JOIN ms_product_cs r (nolock) ON c.sku = r.Customer_Plu_Code
+    `, bindings);
+
+    return this.query(builder);
   }
 
 }

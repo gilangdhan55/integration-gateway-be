@@ -1,14 +1,16 @@
 import BaseModel from './baseModel.js';
 import logger from '../../config/logger.js';
 import type { LoadDoPayload } from '../../schemas/global.schema.js';
-import type { DoDetailItem, DoDocument, DoDocumentRow, IAffectedInsertDoLocal, IDoColdspace, IDOlocalKeyDelete, IDoValidationDoc, ILoadDoDocuments, ILocalDo, DoType } from '../../types/do.js';
-import { typedbName, typeCompany, docUploadPayload, trkTypeDocType } from '../../types/base.js';
+import type { DoDetailItem, DoDocument, DoDocumentRow, IAffectedInsertDoLocal, IDoColdspace, IDOlocalKeyDelete, IDoValidationDoc, ILoadDoDocuments, ILocalDo, DoType, IProgresCheckDo, IUpdateDoPayload, ILocalLastUploadDo } from '../../types/do.js';
+import { typedbName, typeCompany, docUploadPayload, trkTypeDocType, typeCompCode } from '../../types/base.js';
 import { AppError } from '../../utils/AppError.js';
 import { execDo } from '../../helper/db-helper.js';
 import { getToday } from '../../helper/date-helper.js';
+import { Knex } from 'knex';
 
  
 class DoModel extends BaseModel { 
+
   static async loadListDo(
     options: LoadDoPayload, 
     signal?: AbortSignal
@@ -21,7 +23,7 @@ class DoModel extends BaseModel {
       const dateTo        = options.dateTo ?? today;
       
       const headers       = db(db.raw(`${this.TB_DO} WITH (NOLOCK)`))
-        .select('DO_NO', 'ORDER_TYPE')
+        .select('DO_NO', 'ORDER_TYPE', 'SERIES as series')
         .max({
           STO_NO: 'STO_NO',
           DO_DATE: 'DO_DATE',
@@ -31,13 +33,13 @@ class DoModel extends BaseModel {
           CONSIGNEE_DESC: 'CONSIGNEE_DESC',
           OUTLETID: 'OUTLETID',
           created_at: 'created_at',
-          series: 'series',
+
         })
         .where({ COMPANY_ID: options.companyId, is_cancel: 0 })
         .whereNotIn('ORDER_TYPE', ['PROD', 'RPLC'])
         .where(db.raw('CAST(created_at AS DATE) >= CAST(? AS DATE)', [dateFrom]))
         .where(db.raw('CAST(created_at AS DATE) < DATEADD(day, 1, CAST(? AS DATE))', [dateTo]))
-        .groupBy('DO_NO', 'ORDER_TYPE');
+        .groupBy('DO_NO', 'ORDER_TYPE', 'SERIES');
 
       const source = db.from('DoHeader as t1');
 
@@ -59,11 +61,12 @@ class DoModel extends BaseModel {
           ORDER BY mc.id
         ) t2`)
         .joinRaw(`
-          LEFT JOIN CompJson cj ON cj.DO_NO = t1.DO_NO AND cj.ORDER_TYPE = t1.ORDER_TYPE
+          LEFT JOIN CompJson cj ON cj.DO_NO = t1.DO_NO AND cj.ORDER_TYPE = t1.ORDER_TYPE AND cj.SERIES = t1.series
           LEFT JOIN SjNo sj ON sj.DO_NO = t1.DO_NO AND sj.ORDER_TYPE = t1.ORDER_TYPE AND sj.SERIES = t1.series`)
         .select(db.raw(`
           t1.ORDER_TYPE AS trkType,
           t1.DO_NO AS docNum,
+          t1.series AS series,
           t1.STO_NO AS noReff,
           CAST(t1.DO_DATE AS DATE) AS docDate,
           CAST(t1.DEL_DATE AS DATE) AS delDate,
@@ -88,30 +91,32 @@ class DoModel extends BaseModel {
       
       const list = db.with('DoHeader', headers)
         .with('DnAgg', db.raw(`
-          SELECT dn.DO_NO, dn.ORDER_TYPE, dn.COMP_CODE,
+          SELECT dn.DO_NO, dn.ORDER_TYPE, dn.SERIES, dn.COMP_CODE,
             MAX(dn.pl_np) AS pl_np,
             MAX(CASE WHEN dn.jo_status = 3 THEN 1 ELSE 0 END) AS has_posted_sap,
             MAX(CASE WHEN dn.ismatch = 0 THEN 1 ELSE 0 END) AS has_not_match,
             MAX(CASE WHEN dn.ismatch = 1 THEN 1 ELSE 0 END) AS has_match
           FROM ?? dn WITH (NOLOCK)
-          GROUP BY dn.DO_NO, dn.ORDER_TYPE, dn.COMP_CODE
+          GROUP BY dn.DO_NO, dn.ORDER_TYPE, dn.SERIES, dn.COMP_CODE
         `, [this.TB_DN]))
         .with('DoStatus', db.raw(`
-          SELECT s.DO_NO, s.ORDER_TYPE, s.COMP_CODE,
+          SELECT s.DO_NO, s.ORDER_TYPE, s.SERIES, s.COMP_CODE,
             MAX(CAST(s.is_new_sku AS INT)) AS max_new_sku,
             MAX(CAST(s.is_new_outlet AS INT)) AS max_new_outlet,
-            MAX(CASE WHEN s.is_success = 2 THEN 1 ELSE 0 END) AS has_failed,
+            MAX(CASE WHEN s.is_success = 3 THEN 1 ELSE 0 END) AS has_failed,
+            MAX(CASE WHEN s.is_success = 2 THEN 1 ELSE 0 END) AS has_history_error,
             MIN(CASE WHEN s.is_success = 1 THEN 1 ELSE 0 END) AS all_success
           FROM ?? s WITH (NOLOCK)
           WHERE s.is_cancel = 0 AND s.COMPANY_ID = ?
-          GROUP BY s.DO_NO, s.ORDER_TYPE, s.COMP_CODE
+          GROUP BY s.DO_NO, s.ORDER_TYPE, s.SERIES, s.COMP_CODE
         `, [this.TB_DO, options.companyId]))
         .with('CompStatus', db.raw(`
-          SELECT d.DO_NO, d.ORDER_TYPE, d.COMP_CODE, a.pl_np AS plNumber,
+          SELECT d.DO_NO, d.ORDER_TYPE, d.SERIES, d.COMP_CODE, a.pl_np AS plNumber,
             CASE
               WHEN d.max_new_sku = 1 THEN 'Waiting Upload Sku'
               WHEN d.max_new_outlet = 1 THEN 'Waiting Upload Outlet'
               WHEN d.has_failed = 1 THEN 'Failed'
+              WHEN d.has_history_error = 1 THEN 'History Error'
               WHEN d.all_success = 1 THEN 'Success'
               ELSE 'Waiting'
             END AS uploadStatus,
@@ -123,17 +128,17 @@ class DoModel extends BaseModel {
             END AS dnStatus
           FROM DoStatus d
           LEFT JOIN DnAgg a ON a.DO_NO = d.DO_NO
-            AND a.ORDER_TYPE = d.ORDER_TYPE AND a.COMP_CODE = d.COMP_CODE
+            AND a.ORDER_TYPE = d.ORDER_TYPE AND a.SERIES = d.SERIES AND a.COMP_CODE = d.COMP_CODE
         `))
-        .with('HeaderKey', db.raw('SELECT DISTINCT DO_NO, ORDER_TYPE FROM CompStatus'))
+        .with('HeaderKey', db.raw('SELECT DISTINCT DO_NO, ORDER_TYPE, SERIES FROM CompStatus'))
         .with('CompJson', db.raw(`
-          SELECT k.DO_NO, k.ORDER_TYPE, j.compStatus
+          SELECT k.DO_NO, k.ORDER_TYPE, k.SERIES, j.compStatus
           FROM HeaderKey k
           OUTER APPLY (
             SELECT JSON_QUERY((
               SELECT c.COMP_CODE AS compCode, c.plNumber, c.uploadStatus, c.dnStatus
               FROM CompStatus c
-              WHERE c.DO_NO = k.DO_NO AND c.ORDER_TYPE = k.ORDER_TYPE
+              WHERE c.DO_NO = k.DO_NO AND c.ORDER_TYPE = k.ORDER_TYPE AND c.SERIES = k.SERIES
               ORDER BY c.COMP_CODE
               FOR JSON PATH
             )) AS compStatus
@@ -190,7 +195,8 @@ class DoModel extends BaseModel {
     company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
-    docNumTo: string | null
+    docNumTo: string | null,
+    compCode: string | null
   ) : Promise<IDoValidationDoc[] | undefined> {
     try {
       const db      = this.db;
@@ -198,8 +204,18 @@ class DoModel extends BaseModel {
       const builder  =  db(db.raw(`[PKSRV-SAP].[${company}].DBO.ORDR as T1 WITH (nolock)`))
       .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.NNM1 as T2 WITH (nolock)`), 'T1.Series', 'T2.Series')
       .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.RDR1 as T3 WITH (nolock)`),'T1.DocEntry', 'T3.DocEntry')
+      .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.OWHS as T4 WITH (nolock)`), function() {
+        this.on('T3.WhsCode', 'T4.WhsCode')
+        .andOnNotNull('T4.[Location]')
+      })
       .distinct()
       .select([
+        db.raw(`
+          CASE
+            WHEN T1.CardCode IS NULL THEN T4.WhsName
+            ELSE T1.CardCode
+          END AS [SITE]
+        `),
         'T1.Docnum AS DO_NO',
         db.raw(`
           CASE 
@@ -207,9 +223,13 @@ class DoModel extends BaseModel {
             ELSE 'ITEM'
           END AS ORDER_TYPE
         `),
-        'T3.LineNum as LINE_NO',
+        'T3.LineNum as LINE_NO', 
         db.raw('UPPER(T3.ItemCode) as SKU'),
-        'T2.Seriesname AS SERIES'
+        'T2.Seriesname AS SERIES',
+        db.raw(`CASE
+          WHEN T1.Shiptocode IS NULL THEN T4.WhsName
+          ELSE T1.Shiptocode
+        END AS OUTLETID`)
       ])
       .modify((qb) => { 
         if(operator === 'in') {
@@ -218,6 +238,16 @@ class DoModel extends BaseModel {
           qb.whereBetween('T1.DocNum',[docNum, docNumTo]);
         } else {
           qb.where('T1.DocNum', docNum);
+        }
+        if(compCode){
+          qb.whereRaw(`
+            CASE
+              WHEN T4.[Location] = 1 THEN '1109'
+              WHEN T4.[Location] = 2 THEN '1110'
+              WHEN T4.[Location] = 3 THEN '1107'
+              WHEN T4.[Location] = 4 THEN '1108'
+            END = ?
+          `, [compCode])
         }
       })
       .orderBy('T1.docNum', 'asc')
@@ -235,7 +265,8 @@ class DoModel extends BaseModel {
     company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
-    docNumTo: string | null
+    docNumTo: string | null,
+    compCode: string | null | undefined, 
   ) : Promise<IDoValidationDoc[] | undefined> {
     try {
       const db      = this.db;
@@ -243,8 +274,18 @@ class DoModel extends BaseModel {
       const builder  =  db(db.raw(`[PKSRV-SAP].[${company}].DBO.OWTQ as T1 WITH (nolock)`))
       .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.NNM1 as T2 WITH (nolock)`), 'T1.Series', 'T2.Series')
       .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.WTQ1 as T3 WITH (nolock)`),'T1.DocEntry', 'T3.DocEntry')
+      .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.OWHS as T4 WITH (nolock)`), function() {
+        this.on('T3.WhsCode', 'T4.WhsCode')
+        .andOnNotNull('T4.[Location]')
+      })
       .distinct()
-      .select([
+      .select([ 
+        db.raw(`
+          CASE
+            WHEN T1.CardCode IS NULL THEN T4.WhsName
+            ELSE T1.CardCode
+          END AS [SITE]
+        `),
         'T1.Docnum AS DO_NO',
         db.raw(`
           CASE 
@@ -253,9 +294,13 @@ class DoModel extends BaseModel {
             WHEN T2.SeriesName LIKE 'TG%' THEN 'RPLC'
           END AS ORDER_TYPE
         `),
-        'T3.LineNum as LINE_NO',
+        'T3.LineNum as LINE_NO', 
         db.raw('UPPER(T3.ItemCode) as SKU'),
-        'T2.Seriesname AS SERIES'
+        'T2.Seriesname AS SERIES', 
+        db.raw(`CASE
+          WHEN T1.Shiptocode IS NULL THEN T4.WhsName
+          ELSE T1.Shiptocode
+        END AS OUTLETID`)
       ])
       .whereRaw(`
         (T2.SeriesName LIKE 'RF%' OR T2.SeriesName LIKE 'LS%' OR T2.SeriesName LIKE 'TG%')
@@ -267,6 +312,16 @@ class DoModel extends BaseModel {
           qb.whereBetween('T1.DocNum',[docNum, docNumTo]);
         } else {
           qb.where('T1.DocNum', docNum);
+        } 
+        if(compCode){
+          qb.whereRaw(`
+            CASE
+              WHEN T4.[Location] = 1 THEN '1109'
+              WHEN T4.[Location] = 2 THEN '1110'
+              WHEN T4.[Location] = 3 THEN '1107'
+              WHEN T4.[Location] = 4 THEN '1108'
+            END = ?
+          `, [compCode])
         }
       })
       .orderBy('T1.docNum', 'asc')
@@ -285,8 +340,8 @@ class DoModel extends BaseModel {
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
     docNumTo: string | null, 
-    type: 's' | 'd' | undefined
-  ) : Promise<IDoValidationDoc[] | undefined> {
+    type: string | undefined 
+  ) : Promise<IDoValidationDoc[] | undefined> { 
     try {
       const db      = this.db;
 
@@ -377,37 +432,47 @@ class DoModel extends BaseModel {
 
     return result as ILocalDo[];
   }
+ 
+  static async getLastUploadDo(
+    docNums: string | number, 
+    trkType: trkTypeDocType,
+    series: string,
+    company: typeCompany,
+    compCode: typeCompCode
+  ) : Promise<ILocalLastUploadDo> {  
+    const db = this.db;  
 
-  static async deleteDoLocal(input: IDOlocalKeyDelete[], company: typeCompany) {
-    try {
-      if (!input?.length) return 0;
-      return await this.db(this.TB_DO)
-        .where('COMPANY_ID', company)
-        .andWhere(function () {
-          for (const r of input) {
-            this.orWhere(function () {
-              this.where('DO_NO', r.DO_NO)
-                .andWhere('ORDER_TYPE', r.ORDER_TYPE)
-                .andWhere('COMP_CODE', r.COMP_CODE);
-            });
-          }
-        })
-        .update({ is_cancel: 1 });
-    } catch (error: unknown) {
-      console.error("Error running update cancel DO:", error);
-      return null;
-    }
+    const query = db(`${this.TB_DO} as A`) 
+    .select("A.DO_NO","A.ORDER_TYPE","A.created_by", "A.COMPANY_ID") 
+    .where("A.is_cancel", 0)
+    .where("A.DO_NO", docNums) 
+    .andWhere("A.COMPANY_ID", company)
+    .andWhere("A.ORDER_TYPE", trkType)
+    .andWhere("A.SERIES", series)
+    .andWhere("A.COMP_CODE", compCode) 
+    .orderBy("A.created_at", "desc")
+    .first()
+
+    const result = await this.query(query);
+    
+    return result as ILocalLastUploadDo;
   }
 
-  static async insertDoLocal(data: IDoColdspace[]): Promise<IAffectedInsertDoLocal[]|null> {
-    try {
-      const query = this.db(this.TB_DO).insert(data).returning(['id', 'COMPANY_ID' ,'DO_NO', 'ORDER_TYPE', 'DO_DATE', 'SITE', 'SKU']);
-
-      return query;
-    } catch (error: unknown) {
-      console.error("Error running insert DO Log:", error);
-      return null;
-    } 
+  static replaceDoLocal(
+    reset: IDOlocalKeyDelete[],
+    data: IDoColdspace[],
+    company: typeCompany,
+    beforeCommit?: (trx: Knex.Transaction) => Promise<void>,
+  ): Promise<IAffectedInsertDoLocal[]> {
+    return this.replaceLocalDocuments({
+      table: this.TB_DO,
+      company,
+      keys: reset.map(({ DO_NO, ORDER_TYPE, COMP_CODE }) => ({ DO_NO, ORDER_TYPE, COMP_CODE })),
+      rows: data,
+      returning: ['id', 'COMPANY_ID', 'DO_NO', 'ORDER_TYPE', 'DO_DATE', 'SITE', 'SKU'],
+      removal: 'cancel',
+      beforeCommit,
+    });
   }
 
   static async headerDocumentDo(
@@ -464,7 +529,8 @@ class DoModel extends BaseModel {
             CASE
               WHEN MAX(CAST(s.is_new_sku AS INT)) = 1 THEN 'Waiting Upload Sku'
               WHEN MAX(CAST(s.is_new_outlet AS INT)) = 1 THEN 'Waiting Upload Outlet'
-              WHEN MAX(CASE WHEN s.is_success = 2 THEN 1 ELSE 0 END) = 1 THEN 'Failed'
+              WHEN MAX(CASE WHEN s.is_success = 3 THEN 1 ELSE 0 END) = 1 THEN 'Failed'
+              WHEN MAX(CASE WHEN s.is_success = 2 THEN 1 ELSE 0 END) = 1 THEN 'History Error'
               WHEN MIN(CASE WHEN s.is_success = 1 THEN 1 ELSE 0 END) = 1 THEN 'Success'
               ELSE 'Waiting'
             END AS uploadStatus,
@@ -591,6 +657,82 @@ class DoModel extends BaseModel {
       ...item,
       batches: batches ? JSON.parse(batches) : [],
     }));
+  }
+
+  static async checkProgressDo(signal?: AbortSignal) : Promise<IProgresCheckDo[]|undefined> {
+    try {
+      const db      = this.db;  
+      const builder = db({ t1: this.TB_DO })
+      .joinRaw(`
+        LEFT JOIN (
+          SELECT
+            DO_NO,
+            COMPANY_ID,
+            COUNT(*) AS total_upload
+          FROM ${this.TB_DO} (NOLOCK)
+          WHERE name_file IS NOT NULL
+            AND CAST(created_at AS DATE) > CAST(DATEADD(day,-7,GETDATE()) AS DATE)
+            AND COMPANY_ID = 'pandurasa_id'
+          GROUP BY DO_NO, COMPANY_ID
+        ) t2 ON t1.DO_NO = t2.DO_NO
+      `)
+      .distinct()
+      .select([
+        "t1.COMP_CODE",
+        "t1.DO_NO", 
+        "t1.name_file",
+        "t1.created_at", 
+        "t1.is_success", 
+        "t1.ORDER_TYPE", 
+        "t1.is_cancel", 
+        db.raw(`FORMAT(t1.created_at, 'dd-MM-yyyy HH:mm') created_at_time`), 
+        "t1.is_new_sku", 
+        "t1.is_new_outlet", 
+        "t1.OUTLETID", 
+        "t1.SERIES", 
+        "t1.type",
+        "t1.COMPANY_ID as companyId",
+        db.raw(`case when t2.total_upload is null then 0 else t2.total_upload end total_upload`)
+      ])
+      .whereRaw(`(t1.is_success IN (0,3,4) OR t1.is_success IS NULL)`)
+      .whereNotNull('t1.name_file') 
+      .whereRaw('CAST(t1.created_at AS DATE) > CAST(DATEADD(day,-7,GETDATE()) AS DATE)')
+      .where('t1.is_cancel', 0)
+      .orderBy([
+        { column: 't1.created_at', order: 'asc' },
+        { column: 't1.DO_NO', order: 'desc' }
+      ]);
+
+      const result = await this.queryDocumentList<IProgresCheckDo>(builder, signal);
+      
+      return result;
+    } catch (error: unknown) { 
+      if (!signal?.aborted) logger.error(`Error in checkProgressDo: ${error}`);
+      throw error;
+    } 
+  }
+
+  static async updateStatusDo(
+    trx: Knex | Knex.Transaction = this.db,
+    input: IUpdateDoPayload
+  ) {
+    const uploadAt = input.uploadAt.replace(/^(\d{2})-(\d{2})-(\d{4}) /, '$3-$2-$1 ');
+    
+    const result = await trx(this.TB_DO)
+    .where('DO_NO', input.docNum)
+    .andWhere('name_file', input.fileName)
+    .andWhere('ORDER_TYPE', input.trkType)
+    .andWhere('COMPANY_ID', input.companyId)
+    .andWhere('SERIES', input.series)
+    .andWhereRaw('CONVERT(VARCHAR(16), created_at, 120) = ?', [uploadAt])
+    .andWhere('is_cancel', 0)
+    .update({
+      is_success: input.isSuccess,
+      updated_at: getToday('yyyy-mm-dd hh:mm:ss'),
+      updated_by: input.userId,
+      sftp_at: [1, 2].includes(input.isSuccess) ? getToday('yyyy-mm-dd hh:mm:ss') : null,
+    });
+    return result > 0;
   }
 
    

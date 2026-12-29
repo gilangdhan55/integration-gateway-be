@@ -22,3 +22,8 @@ export interface IOutletSap {
   linenum: number; 
   is_update?: number;
 }
+
+export interface IOutletLocal {
+  outletId: string;
+  site: string;
+}

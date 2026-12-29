@@ -1,4 +1,4 @@
-export type trkTypeOutbond  =  'ITEM' | 'N-STO' | 'PROD' | 'RPLC' | 'SMPL' | 'LSTG';
+export type trkTypeOutbond  =  'ITEM' | 'N-STO' | 'PROD' | 'RPLC' | 'SMPL' | 'LSTG' | 'BUND';
 export type trkTypInbound   =  'ITEM' | 'N-STO' | 'PROD' | 'RPLC' | 'TY' | 'N-TY';
 export type typeCompCode    = '1107' | '1108' | '1109' | '1110';
 export type docTypes        = 'do'|'sto'|'po'| 'asn';
@@ -9,7 +9,9 @@ export type NeedDnGrStatus  = 'between' | 'need gr' | 'need dn' | 'uknown';
 export type docCodeTypes    = 'do' | 'asn' | 'sto' | 'po';
 export type operatorExec    = '='|'in'|'like'|'between';
 
-export const allowedOrderTypeDoc = ['ITEM', 'IT', 'STO', 'N-TY', 'SMPL', 'BUND', 'LSTG', 'PROD-S', 'PROD-D', 'RPLC', 'PROD'] as const;
+export const allowedOrderTypeDoc  = ['ITEM', 'IT', 'STO', 'N-TY', 'SMPL', 'BUND', 'LSTG', 'PROD-S', 'PROD-D', 'RPLC', 'PROD'] as const;
+export const allowedCompanyId     = ['pandurasa_id', 'tsap3_id', 'triboga_id', 'wms_id'] as const;
+export const allowedCompanCode    = ['1110', '1109', '1108', '1107'] as const;
 export type trkTypeDocType = (typeof allowedOrderTypeDoc)[number];
 
 export interface ICompanyClient {
@@ -38,6 +40,12 @@ export interface docUploadPayload {
   series?: string | null;
   userId: string;
   dbName: typedbName;
+}
+
+export interface docReUploadPayload extends docUploadPayload { 
+  compCode: typeCompCode;
+  trkType: trkTypeDocType;
+  series: string;
 }
 
 

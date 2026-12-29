@@ -45,3 +45,39 @@ export const doDataSchema = z.object({
 export const doDataSchemas = z
   .array(doDataSchema)
   .min(1, "Minimum 1 row data")
+
+  
+export const doUpdateStatusSchema = z.object({
+  compCode: z.string().length(4, 'COMP_CODE must be 4 characters'),
+  docNum: z
+    .string()
+    .min(9, 'Series document is required')
+    .max(9, 'docnum must be at most 9 character')
+    .transform(val => val.replace(/\s/g, '')), 
+  trkType: z.enum(['ITEM', 'BUND', 'RPLC', 'LSTG', 'SMPL', 'PROD']), 
+  series: z
+    .string()
+    .min(4, 'series must be at least 4 characters')
+    .max(5, 'series must be at most 5 characters')
+    .transform(val => val.replace(/\s/g, '')),    
+  companyId: z.enum(['pandurasa_id', 'tsap3_id', 'wms_id', 'triboga_id']), 
+  fileName: z.string()
+  .min(1, 'fileName is required')
+  .refine((val) => val.toLowerCase().endsWith('.txt'), {
+    message: 'fileName must have .txt extension',
+  })
+  .transform((val) => val.replace(/\s/g, '')),
+  isSuccess: z.union([
+    z.literal(0),
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+  ]),
+  uploadAt: z.string().min(1, 'upload time is required')
+});
+
+
+export const doUpdateStatusSchemas = z
+  .array(doUpdateStatusSchema)
+  .min(1, "Minimum 1 row data")

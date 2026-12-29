@@ -1,4 +1,4 @@
-import { chunkArray, deleteFiles, execVariableFtp, getFUllPath } from '../helper/app-helper.js';
+import { deleteFiles, execVariableFtp, getFUllPath } from '../helper/app-helper.js';
 import { generateFileNameTxtSafe, groupStoByOrderType, mappingTxtSTO, saveFiles } from '../helper/ftp-helper.js';
 import StoModel from '../models/api/stoModel.js';
 import type { LoadStoPayload } from '../schemas/global.schema.js';
@@ -375,29 +375,18 @@ class StoService extends BaseService {
       };
     });
     
-    await StoModel.deleteStoLocal([...numberReset], company);
-    
-    // // Insert new STO
-    const chunks        = chunkArray(newRows, 10);
-    const numberLogSet  = new Set(
-      numberLog.map(value => String(value))
-    );
+    const inserted = await StoModel.replaceStoLocal([...numberReset], newRows, company);
+    const numberLogSet = new Set(numberLog.map(value => String(value)));
 
-    for (const rows of chunks) {
-      const result = await StoModel.insertStoLocal(rows);
-      
-      if (!result) continue; 
+    for (const item of inserted) {
+      const key = String(item.STO_NO);
 
-      for (const item of result) {
-        const key = String(item.STO_NO);
-
-        if (!numberLogSet.has(key)) {
-          numberLogSet.add(key);
-          numberLog.push(item.STO_NO);
-        }
+      if (!numberLogSet.has(key)) {
+        numberLogSet.add(key);
+        numberLog.push(item.STO_NO);
       }
     }
- 
+
     await deleteFiles(folderPath, deletedFiles); 
 
   }
