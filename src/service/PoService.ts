@@ -254,11 +254,13 @@ class PoService extends BaseService {
 
     const checkSku = await ItemModel.getProductSap(skuPo, company);
 
+
     if (checkSku.length === 0) return false;
 
     const skuUpdate = checkSku.filter((item: IItemSap) =>
-      [0, 1].includes(Number(item.is_update)),
+      [0].includes(Number(item.is_update)),
     );
+    
     const resultProduct = await itemService.uploadProduct(skuUpdate, companyId);
 
     return resultProduct.length > 0;
