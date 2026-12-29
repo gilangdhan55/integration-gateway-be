@@ -69,11 +69,14 @@ class PoService extends BaseService {
     const isSkuUpdate           = await this.checkSkuUpdate(poData, companyId, dbName);
     const folderPath            = getFUllPath(this.LOCAL_INBOX_PO);
     const { dataPre, dataOri }  = groupPoByOrderType(poData);
-
+    
     const respon: IResulUploadFIle[]      = [];
     const numberLog: (string | number)[]  = [];
     const dataPo : IPoColdspace[]         = [];
     const fileNames : IFileName[]         = [];
+    
+    const isDevelopment = this.NODE_ENV === "developments";
+    const isAllowed     = this.allowedSave.includes(companyId);
     
     for (const [key, dataGroup] of Object.entries(dataPre)) {
       const stoNo = Object.keys(dataPre[key])[0].split("#")[0];
@@ -115,14 +118,14 @@ class PoService extends BaseService {
       })
       .map((item: IPoColdspace) => ({
         ...item,
-        is_success: this.NODE_ENV === "development" ? 1 : this.allowedSave.includes(companyId) ? 1 : isSkuUpdate ? 4 : null, 
-        is_new_sku: isSkuUpdate ? 1 : 0,
+        is_success: isDevelopment || isAllowed ? 1 : isSkuUpdate ? 4 : null,
+        is_new_sku: isDevelopment && isAllowed ? 0 : isSkuUpdate ? 1 : 0,
       })); 
 
       dataPo.push(...oksFiltered);
-    }
-     
-    if (this.NODE_ENV !== "development" || this.allowedSave.includes(companyId)) {
+    } 
+
+    if (!isDevelopment || isAllowed) {
       await this.saveData(
         { 
           data: dataPo,
@@ -253,12 +256,11 @@ class PoService extends BaseService {
     }
 
     const checkSku = await ItemModel.getProductSap(skuPo, company);
-
-
+ 
     if (checkSku.length === 0) return false;
 
     const skuUpdate = checkSku.filter((item: IItemSap) =>
-      [0].includes(Number(item.is_update)),
+      [0,1].includes(Number(item.is_update)),
     );
     
     const resultProduct = await itemService.uploadProduct(skuUpdate, companyId);

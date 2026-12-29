@@ -274,18 +274,13 @@ class DoModel extends BaseModel {
       const builder  =  db(db.raw(`[PKSRV-SAP].[${company}].DBO.OWTQ as T1 WITH (nolock)`))
       .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.NNM1 as T2 WITH (nolock)`), 'T1.Series', 'T2.Series')
       .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.WTQ1 as T3 WITH (nolock)`),'T1.DocEntry', 'T3.DocEntry')
-      .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.OWHS as T4 WITH (nolock)`), function() {
-        this.on('T3.WhsCode', 'T4.WhsCode')
+      .leftJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.OWHS as T4 WITH (nolock)`), function() {
+        this.on('T3.fromWhscod', 'T4.WhsCode')
         .andOnNotNull('T4.[Location]')
       })
       .distinct()
       .select([ 
-        db.raw(`
-          CASE
-            WHEN T1.CardCode IS NULL THEN T4.WhsName
-            ELSE T1.CardCode
-          END AS [SITE]
-        `),
+        db.raw(`'Virtual' as [SITE]`),
         'T1.Docnum AS DO_NO',
         db.raw(`
           CASE 
@@ -297,10 +292,7 @@ class DoModel extends BaseModel {
         'T3.LineNum as LINE_NO', 
         db.raw('UPPER(T3.ItemCode) as SKU'),
         'T2.Seriesname AS SERIES', 
-        db.raw(`CASE
-          WHEN T1.Shiptocode IS NULL THEN T4.WhsName
-          ELSE T1.Shiptocode
-        END AS OUTLETID`)
+        db.raw(`'VIRTUAL' as OUTLETID`)
       ])
       .whereRaw(`
         (T2.SeriesName LIKE 'RF%' OR T2.SeriesName LIKE 'LS%' OR T2.SeriesName LIKE 'TG%')

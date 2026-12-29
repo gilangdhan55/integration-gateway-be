@@ -51,7 +51,7 @@ class DoService extends BaseService {
       ); 
  
     const result = await submitFn(dbName, operator, docNumCondition, docNumConditionTo, null); 
-
+    
     if (!result || result.length === 0) {
       return docNums.map((docNum) => ({
         docNum,
