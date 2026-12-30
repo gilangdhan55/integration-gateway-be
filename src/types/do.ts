@@ -1,4 +1,4 @@
-import type { typedbName, typeCompany, operatorExec, statusDoc, trkTypeOutbond, typeCompCode, trkTypeDocType } from "./base.js";
+import type { typedbName, typeCompany, operatorExec, statusDoc, trkTypeOutbond, typeCompCode } from "./base.js";
 
 export type DoType = 'ITEM' | 'BUND' | 'SMPL' | 'LSTG' | 'RPLC' | 'PROD';
 
@@ -189,31 +189,5 @@ export interface IProgresCheckDo {
   type: string;
   total_upload: number;
   companyId: typeCompany;
-}
-
-export interface IUpdateDoPayload {
-  docNum: string;
-  trkType: DoType;
-  series: string;
-  companyId: typeCompany;
-  fileName: string;
-  isSuccess: number;
-  uploadAt: string;
-  compCode: string;
-  userId: string | number;
-}
-
-export interface ICheckUpdMasterDo {
-  companyId: typeCompany;
-  trkType: trkTypeDocType;
-  series: string;
-  docNum: string; 
-  orderType: trkTypeDocType;
-  compCode: typeCompCode;
-}
-
-export interface ICheckUpdMasterDoResult extends ICheckUpdMasterDo{ 
-  isOutletCreated: boolean;
-  isSkuCreated: boolean;
-}
+} 
 

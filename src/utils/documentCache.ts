@@ -3,7 +3,6 @@ import redis from "../config/redis.js";
 const TTL_SECONDS = 10 * 60;
 
 export async function cachedDocuments<T>(key: string, load: () => Promise<T>): Promise<T> {
-  console.log(redis.status)
   if (redis.status !== "ready") return load();
 
   const cacheKey = `integration-gateway:documents:${key}`;

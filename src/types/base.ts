@@ -48,7 +48,6 @@ export interface docReUploadPayload extends docUploadPayload {
   series: string;
 }
 
-
 export interface IExecVariable{ 
   operator: '='|'in'|'like'|'between'; 
   docNumCondition: string;
@@ -111,4 +110,30 @@ export interface IDocumentLatest {
 export interface IVendor {
   vendorCode: string;
   vendorName: string;
+}
+
+export interface IUpdateDocPayload {
+  docNum: string;
+  trkType: trkTypeDocType;
+  series: string;
+  companyId: typeCompany;
+  fileName: string;
+  isSuccess: number;
+  uploadAt: string;
+  compCode: typeCompCode;
+  userId: string | number;
+}
+ 
+export interface ICheckUpdMaster {
+  companyId: typeCompany;
+  trkType: trkTypeDocType;
+  series: string;
+  docNum: string; 
+  orderType: trkTypeDocType;
+  compCode: typeCompCode;
+}
+
+export interface ICheckUpdMasterResult extends ICheckUpdMaster{ 
+  isOutletCreated: boolean;
+  isSkuCreated: boolean;
 }

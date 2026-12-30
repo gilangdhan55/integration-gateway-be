@@ -1,16 +1,21 @@
 import BaseModel from './baseModel.js';
 import logger from '../../config/logger.js';
-import { HeaderPoDocument, IAffectedInsertPoLocal, IDetailItem, ILocalPo, IPoColdspace, IPOlocalKeyDelete, IPoValidationDoc, PoDocument } from '../../types/po.js';
-import { typeCompany, typedbName, docUploadPayload } from '../../types/base.js';
+import { HeaderPoDocument, IAffectedInsertPoLocal, IDetailItem, ILocalLastUploadPo, ILocalPo, IPoColdspace, IPOlocalKeyDelete, IPoValidationDoc, IProgresCheckPo, PoDocument } from '../../types/po.js';
+import { typeCompany, typedbName, docUploadPayload, IUpdateDocPayload, trkTypeDocType, typeCompCode } from '../../types/base.js';
 import type { LoadPoPayload } from '../../schemas/global.schema.js';
 import { getToday } from '../../helper/date-helper.js';
+import { Knex } from 'knex';
 
 type PoHeader = Omit<PoDocument, 'compStatus' | 'grNo' | 'canSubmit'>;
 type PoDetailRow = { position: number; compStatus: string | null; grNo: string | null; canSubmit: 0 | 1 };
 
 class PoModel extends BaseModel {
 
-  static async loadListPo(options: LoadPoPayload, dbSap: typedbName, signal?: AbortSignal) {
+  static async loadListPo(
+    options: LoadPoPayload, 
+    dbSap: typedbName, 
+    signal?: AbortSignal
+  ) {
     try {
       const db = this.db;
       const { companyId, page = 1, limit = 10, vendor, docDate, delDate, docNum, noReff } = options;
@@ -29,12 +34,12 @@ class PoModel extends BaseModel {
       const src = db.select('t1.*', 't2.numAtCard as noReff')
         .from(db.raw(`(
         SELECT t1.PO_NO, t1.PO_TYPE, t1.PO_DATE, t1.PO_DEL, t1.VENDOR, t1.VNAME,
-          t1.created_at, 1 AS src_priority
+          t1.SERIES, t1.created_at, 1 AS src_priority
         FROM ?? t1 WITH (NOLOCK)
         WHERE t1.COMPANY_ID = ? ${dateFilter}
         UNION ALL
         SELECT t1.PO_NO, t1.TRK_TYPE, t1.PO_DATE, t1.PO_DEL, t2.VENDOR, t2.VNAME,
-          t1.created_at, 2 AS src_priority
+          t2.SERIES, t1.created_at, 2 AS src_priority
         FROM ?? t1 WITH (NOLOCK)
         INNER JOIN ?? t2 WITH (NOLOCK) ON t1.PO_NO = t2.PO_NO
           AND t1.TRK_TYPE = t2.PO_TYPE AND t1.COMPANY_ID = t2.COMPANY_ID
@@ -54,11 +59,11 @@ class PoModel extends BaseModel {
       const headers = db.with('Src', src)
         .with('Ranked', db.raw(`
           SELECT *, ROW_NUMBER() OVER (
-            PARTITION BY PO_NO, PO_TYPE ORDER BY src_priority DESC, created_at DESC
+            PARTITION BY PO_NO, PO_TYPE, SERIES ORDER BY src_priority DESC, created_at DESC
           ) AS rn FROM Src
         `))
         .with('PoHeader', db.raw(`
-          SELECT PO_NO, PO_TYPE, PO_DATE, PO_DEL, VENDOR, VNAME, created_at, noReff
+          SELECT PO_NO, PO_TYPE, SERIES, PO_DATE, PO_DEL, VENDOR, VNAME, created_at, noReff
           FROM Ranked WHERE rn = 1
         `));
 
@@ -80,7 +85,7 @@ class PoModel extends BaseModel {
 
       const count = source.clone().select(db.raw('COUNT_BIG(*) AS totalRecord'));
       source.select(db.raw(`
-        t1.PO_TYPE AS trkType, t1.PO_NO AS docNum, t1.noReff,
+        t1.PO_TYPE AS trkType, t1.PO_NO AS docNum, t1.SERIES AS series, t1.noReff,
         CAST(t1.PO_DATE AS DATE) AS docDate, CAST(t1.PO_DEL AS DATE) AS delDate,
         t1.VENDOR AS vendor, t1.VNAME AS vendorName, t1.created_at
       `));
@@ -91,11 +96,12 @@ class PoModel extends BaseModel {
         source.joinRaw(`OUTER APPLY (
           SELECT TOP (1) s.COMP_CODE AS compCode,
             CASE WHEN MAX(CAST(s.is_new_sku AS INT)) = 1 THEN 'Waiting Upload Sku'
-              WHEN MAX(CASE WHEN s.is_success = 2 THEN 1 ELSE 0 END) = 1 THEN 'Failed'
+              WHEN MAX(CASE WHEN s.is_success = 3 THEN 1 ELSE 0 END) = 1 THEN 'Failed'
+              WHEN MAX(CASE WHEN s.is_success = 2 THEN 1 ELSE 0 END) = 1 THEN 'History Error'
               WHEN MIN(CASE WHEN s.is_success = 1 THEN 1 ELSE 0 END) = 1 THEN 'Success'
               ELSE 'Waiting' END AS status
           FROM ?? s WITH (NOLOCK)
-          WHERE s.COMPANY_ID = ? AND s.PO_NO = t1.PO_NO AND s.PO_TYPE = t1.PO_TYPE
+          WHERE s.COMPANY_ID = ? AND s.PO_NO = t1.PO_NO AND s.PO_TYPE = t1.PO_TYPE AND s.SERIES = t1.SERIES
           GROUP BY s.COMP_CODE ORDER BY s.COMP_CODE
         ) firstComp`, [this.TB_PO, companyId]);
       }
@@ -107,6 +113,7 @@ class PoModel extends BaseModel {
       source.orderBy(column, options.sortOrder);
       if (column !== 'docNum') source.orderBy('docNum');
       if (column !== 'trkType') source.orderBy('trkType');
+      source.orderBy('t1.SERIES');
       if (!unpaged) source.offset((page - 1) * limit).limit(limit);
 
       const [data, counts] = await Promise.all([
@@ -128,17 +135,21 @@ class PoModel extends BaseModel {
     }
   }
 
-  static async loadPoDetails(companyId: typeCompany, rows: PoHeader[], signal?: AbortSignal): Promise<PoDocument[]> {
+  static async loadPoDetails(
+    companyId: typeCompany, 
+    rows: PoHeader[], 
+    signal?: AbortSignal
+  ): Promise<PoDocument[]> {
     if (!rows.length) return [];
     const db = this.db;
-    const values = rows.map((_, index) => `(?, ?, ${index})`).join(', ');
-    const keys = rows.flatMap(row => [row.docNum, row.trkType]);
+    const values = rows.map((_, index) => `(?, ?, ?, ${index})`).join(', ');
+    const keys = rows.flatMap(row => [row.docNum, row.trkType, row.series]);
     const documents = db.from('PoHeader as t1').select(db.raw(`
         t1.position,
         JSON_QUERY((
           SELECT c.COMP_CODE AS compCode, c.wmsAsnNo, c.uploadStatus, c.grStatus
           FROM CompStatus c
-          WHERE c.PO_NO = t1.PO_NO AND c.PO_TYPE = t1.PO_TYPE
+          WHERE c.position = t1.position
           ORDER BY c.COMP_CODE FOR JSON PATH
         )) AS compStatus, gr.grNo, ISNULL(grs.canSubmit, 0) AS canSubmit
       `))
@@ -146,13 +157,13 @@ class PoModel extends BaseModel {
         .joinRaw('LEFT JOIN GrSubmit grs ON grs.PO_NO = t1.PO_NO AND grs.TRK_TYPE = t1.PO_TYPE');
 
     const list = db.with('PoHeader', db.raw(`
-      SELECT * FROM (VALUES ${values}) AS k(PO_NO, PO_TYPE, position)
+      SELECT * FROM (VALUES ${values}) AS k(PO_NO, PO_TYPE, SERIES, position)
     `, keys))
         .with('GrItems', db.raw(`
           SELECT gr.PO_NO, gr.TRK_TYPE, gr.COMP_CODE, gr.WMS_ASN_NO, gr.jo_status,
             gr.ismatch, gr.QTYGR, gr.doc_num
           FROM ?? gr WITH (NOLOCK)
-          INNER JOIN PoHeader po ON po.PO_NO = gr.PO_NO AND po.PO_TYPE = gr.TRK_TYPE
+          INNER JOIN (SELECT DISTINCT PO_NO, PO_TYPE FROM PoHeader) po ON po.PO_NO = gr.PO_NO AND po.PO_TYPE = gr.TRK_TYPE
           WHERE gr.TRK_TYPE = 'ITEM' AND gr.COMPANY_ID = ?
         `, [this.TB_GR, companyId]))
         .with('GrAgg', db.raw(`
@@ -169,20 +180,22 @@ class PoModel extends BaseModel {
           FROM GrItems GROUP BY PO_NO, TRK_TYPE
         `))
         .with('PoStatus', db.raw(`
-          SELECT s.PO_NO, s.PO_TYPE, s.COMP_CODE,
+          SELECT po.position, s.PO_NO, s.PO_TYPE, s.COMP_CODE,
             MAX(CAST(s.is_new_sku AS INT)) AS max_new_sku,
-            MAX(CASE WHEN s.is_success = 2 THEN 1 ELSE 0 END) AS has_failed,
+            MAX(CASE WHEN s.is_success = 3 THEN 1 ELSE 0 END) AS has_failed,
+            MAX(CASE WHEN s.is_success = 2 THEN 1 ELSE 0 END) AS has_history_error,
             MIN(CASE WHEN s.is_success = 1 THEN 1 ELSE 0 END) AS all_success,
             SUM(CAST(s.QTY AS decimal(18,2))) AS qty
           FROM ?? s WITH (NOLOCK)
-          INNER JOIN PoHeader po ON po.PO_NO = s.PO_NO AND po.PO_TYPE = s.PO_TYPE
+          INNER JOIN PoHeader po ON po.PO_NO = s.PO_NO AND po.PO_TYPE = s.PO_TYPE AND po.SERIES = s.SERIES
           WHERE s.COMPANY_ID = ?
-          GROUP BY s.PO_NO, s.PO_TYPE, s.COMP_CODE
+          GROUP BY po.position, s.PO_NO, s.PO_TYPE, s.COMP_CODE
         `, [this.TB_PO, companyId]))
         .with('CompStatus', db.raw(`
-          SELECT d.PO_NO, d.PO_TYPE, d.COMP_CODE, a.wms_asn_no AS wmsAsnNo,
+          SELECT d.position, d.COMP_CODE, a.wms_asn_no AS wmsAsnNo,
             CASE WHEN d.max_new_sku = 1 THEN 'Waiting Upload Sku'
               WHEN d.has_failed = 1 THEN 'Failed'
+              WHEN d.has_history_error = 1 THEN 'History Error'
               WHEN d.all_success = 1 THEN 'Success'
               ELSE 'Waiting' END AS uploadStatus,
             CASE WHEN a.has_posted_sap = 1 AND d.qty = a.qtyGr THEN 'Posted Sap'
@@ -215,7 +228,8 @@ class PoModel extends BaseModel {
     company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
-    docNumTo: string | null
+    docNumTo: string | null, 
+    compCode: string | null
   ) : Promise<IPoValidationDoc[] | undefined> {
     try {
       const db      = this.db;
@@ -223,6 +237,10 @@ class PoModel extends BaseModel {
       const builder  =  db(db.raw(`[PKSRV-SAP].[${company}].DBO.OPOR as T1 WITH (nolock)`))
       .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.NNM1 as T2 WITH (nolock)`), 'T1.Series', 'T2.Series')
       .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.POR1 as T3 WITH (nolock)`),'T1.DocEntry', 'T3.DocEntry')
+      .innerJoin(db.raw(`[PKSRV-SAP].[${company}].DBO.OWHS as T4 WITH (nolock)`), function() {
+        this.on('T3.WhsCode', 'T4.WhsCode')
+        .andOnNotNull('T4.[Location]')
+      })
       .distinct()
       .select([
         'T1.Docnum AS PO_NO',
@@ -239,6 +257,16 @@ class PoModel extends BaseModel {
         } else {
           qb.where('T1.DocNum', docNum);
         }
+        if(compCode){
+          qb.whereRaw(`
+            CASE
+              WHEN T4.[Location] = 1 THEN '1109'
+              WHEN T4.[Location] = 2 THEN '1110'
+              WHEN T4.[Location] = 3 THEN '1107'
+              WHEN T4.[Location] = 4 THEN '1108'
+            END = ?
+          `, [compCode])
+        }
       })
       .orderBy('T1.docNum', 'asc')
 
@@ -246,22 +274,21 @@ class PoModel extends BaseModel {
       
       return result as IPoValidationDoc[];
     } catch (error: unknown) {
-      logger.error(`Error in getPoDataSap : ${String(error)}`);
+      logger.error(`Error in checkExistDocSap : ${String(error)}`);
       throw error;
     }
   }
 
   static async getPoDataSap(
     condition: string, 
-    company: typedbName
+    company: typedbName, 
+    signal?: AbortSignal
   ) : Promise<IPoColdspace[]|undefined> {
-    try { 
-      const result = await this.db.raw(`
-        EXEC sp_po_cs 
-        @condition = ?, 
-        @db = ? `, 
-        [condition, company]);
-
+    try {  
+      const db      = this.db;
+      const builder = db.raw(`EXEC sp_po_cs @condition= ? , @db= ?`, [condition, company]);
+      const result = await this.queryDocumentList<IPoColdspace>(builder, signal);
+ 
       const data: IPoColdspace[] = result;
 
       return data as IPoColdspace[];
@@ -304,6 +331,7 @@ class PoModel extends BaseModel {
     reset: IPOlocalKeyDelete[],
     data: IPoColdspace[],
     company: typeCompany,
+    beforeCommit?: (trx: Knex.Transaction) => Promise<void>,
   ): Promise<IAffectedInsertPoLocal[]> {
     return this.replaceLocalDocuments({
       table: this.TB_PO,
@@ -312,6 +340,7 @@ class PoModel extends BaseModel {
       rows: data,
       returning: ['id', 'COMPANY_ID', 'PO_NO', 'PO_DATE', 'vendor', 'SKU', 'SKU_1', 'PO_DEL'],
       removal: 'delete',
+      beforeCommit,
     });
   }
 
@@ -339,8 +368,8 @@ class PoModel extends BaseModel {
         this.db.raw(`
           case 
             when t1.is_new_sku = 1 then 'Waiting Upload Sku'
-            when t1.is_success = 3 then 'Waiting'
-            when t1.is_success = 2 then 'Failed'
+            when t1.is_success = 3 then 'Failed'
+            when t1.is_success = 2 then 'History Error'
             when t1.is_success = 1 then 'Success'
             else 'Waiting'
           end status
@@ -390,7 +419,9 @@ class PoModel extends BaseModel {
     } 
   }
    
-  static async detailItemsPo(input: docUploadPayload) : Promise<IDetailItem[]|undefined>{
+  static async detailItemsPo(
+    input: docUploadPayload
+  ) : Promise<IDetailItem[]|undefined>{
     try {
       const { docNum, companyId, orderType} = input;
       const db      = this.db;
@@ -459,7 +490,88 @@ class PoModel extends BaseModel {
       throw error;
     } 
   }
+
+  static async checkUploadDoc(
+    signal?: AbortSignal
+  ) : Promise<IProgresCheckPo[]|undefined> {
+    try {
+      const db      = this.db;  
+      const builder = db({ t1: this.TB_PO }) 
+      .distinct()
+      .select([
+        "t1.COMP_CODE",
+        "t1.PO_NO", 
+        "t1.name_file",
+        "t1.created_at", 
+        "t1.is_success", 
+        "t1.PO_TYPE",  
+        db.raw(`FORMAT(t1.created_at, 'dd-MM-yyyy HH:mm') created_at_time`), 
+        "t1.is_new_sku",   
+        "t1.SERIES",  
+        "t1.COMPANY_ID as companyId"  
+      ])
+      .whereRaw(`(t1.is_success IN (0,3,4) OR t1.is_success IS NULL)`)
+      .whereNotNull('t1.name_file') 
+      .whereRaw('CAST(t1.created_at AS DATE) > CAST(DATEADD(day,-7,GETDATE()) AS DATE)') 
+      .orderBy([
+        { column: 't1.created_at', order: 'asc' },
+        { column: 't1.PO_NO', order: 'desc' }
+      ]);
+
+      const result = await this.queryDocumentList<IProgresCheckPo>(builder, signal);
+      
+      return result as IProgresCheckPo[];
+    } catch (error: unknown) { 
+      if (!signal?.aborted) logger.error(`Error in checkUploadDoc: ${error}`);
+      throw error;
+    } 
+  }
+
+  static async updateStatusDoc(
+    trx: Knex | Knex.Transaction = this.db,
+    input: IUpdateDocPayload
+  ) {
+    const uploadAt = input.uploadAt.replace(/^(\d{2})-(\d{2})-(\d{4}) /, '$3-$2-$1 ');
+    
+    const result = await trx(this.TB_PO)
+    .where('PO_NO', input.docNum)
+    .andWhere('name_file', input.fileName)
+    .andWhere('PO_TYPE', input.trkType)
+    .andWhere('COMPANY_ID', input.companyId)
+    .andWhere('SERIES', input.series)
+    .andWhereRaw('CONVERT(VARCHAR(16), created_at, 120) = ?', [uploadAt]) 
+    .update({
+      is_success: input.isSuccess,
+      updated_at: getToday('yyyy-mm-dd hh:mm:ss'),
+      updated_by: input.userId,
+      sftp_at: [1, 2].includes(input.isSuccess) ? getToday('yyyy-mm-dd hh:mm:ss') : null,
+    });
+    return result > 0;
+  }
   
+  static async getLastUploadDoc(
+    docNums: string | number, 
+    trkType: trkTypeDocType,
+    series: string,
+    company: typeCompany,
+    compCode: typeCompCode,
+    signal?: AbortSignal
+  ) : Promise<ILocalLastUploadPo | undefined> {  
+    const db = this.db;  
+
+    const query = db(`${this.TB_PO} as A`) 
+    .select("A.PO_NO","A.PO_TYPE","A.created_by", "A.COMPANY_ID")  
+    .where("A.PO_NO", docNums) 
+    .andWhere("A.COMPANY_ID", company)
+    .andWhere("A.PO_TYPE", trkType)
+    .andWhere("A.SERIES", series)
+    .andWhere("A.COMP_CODE", compCode) 
+    .orderBy("A.created_at", "desc")
+    .limit(1);
+
+    return (await this.queryDocumentList<ILocalLastUploadPo>(query, signal))[0];
+  }
+   
 }
 
 export default PoModel;

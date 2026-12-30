@@ -1,8 +1,8 @@
 import BaseModel from './baseModel.js';
 import logger from '../../config/logger.js';
 import type { LoadDoPayload } from '../../schemas/global.schema.js';
-import type { DoDetailItem, DoDocument, DoDocumentRow, IAffectedInsertDoLocal, IDoColdspace, IDOlocalKeyDelete, IDoValidationDoc, ILoadDoDocuments, ILocalDo, DoType, IProgresCheckDo, IUpdateDoPayload, ILocalLastUploadDo } from '../../types/do.js';
-import { typedbName, typeCompany, docUploadPayload, trkTypeDocType, typeCompCode } from '../../types/base.js';
+import type { DoDetailItem, DoDocument, DoDocumentRow, IAffectedInsertDoLocal, IDoColdspace, IDOlocalKeyDelete, IDoValidationDoc, ILoadDoDocuments, ILocalDo, DoType, IProgresCheckDo, ILocalLastUploadDo } from '../../types/do.js';
+import { typedbName, typeCompany, docUploadPayload, trkTypeDocType, typeCompCode, IUpdateDocPayload } from '../../types/base.js';
 import { AppError } from '../../utils/AppError.js';
 import { execDo } from '../../helper/db-helper.js';
 import { getToday } from '../../helper/date-helper.js';
@@ -379,7 +379,8 @@ class DoModel extends BaseModel {
     company: typedbName, 
     operator:  '='|'in'|'like'|'between', 
     docNum : string,  
-    docNumTo: string | null
+    docNumTo: string | null,
+    signal?: AbortSignal
   ) : Promise<IDoColdspace[] | undefined>{
     try {
       const db      = this.db;
@@ -389,11 +390,11 @@ class DoModel extends BaseModel {
 
       const builder = db.raw(`EXEC ${execSp} @db= ? , @operator = ? , @docNum = ? , @docNumTo = ? `, [company, operator, docNum, docNumTo]);
 
-      const result = await this.query(builder);
+      const result = await this.queryDocumentList<IDoColdspace>(builder, signal);
 
       return result;
     } catch (error: unknown) {
-      logger.error(`Error in getDoDataSap : ${String(error)}`);
+      if (!signal?.aborted) logger.error(`Error in getDoDataSap : ${String(error)}`);
       throw error;
     }
   }
@@ -425,13 +426,14 @@ class DoModel extends BaseModel {
     return result as ILocalDo[];
   }
  
-  static async getLastUploadDo(
+  static async getLastUploadDoc(
     docNums: string | number, 
     trkType: trkTypeDocType,
     series: string,
     company: typeCompany,
-    compCode: typeCompCode
-  ) : Promise<ILocalLastUploadDo> {  
+    compCode: typeCompCode,
+    signal?: AbortSignal
+  ) : Promise<ILocalLastUploadDo | undefined> {  
     const db = this.db;  
 
     const query = db(`${this.TB_DO} as A`) 
@@ -443,11 +445,9 @@ class DoModel extends BaseModel {
     .andWhere("A.SERIES", series)
     .andWhere("A.COMP_CODE", compCode) 
     .orderBy("A.created_at", "desc")
-    .first()
+    .limit(1);
 
-    const result = await this.query(query);
-    
-    return result as ILocalLastUploadDo;
+    return (await this.queryDocumentList<ILocalLastUploadDo>(query, signal))[0];
   }
 
   static replaceDoLocal(
@@ -651,7 +651,7 @@ class DoModel extends BaseModel {
     }));
   }
 
-  static async checkProgressDo(signal?: AbortSignal) : Promise<IProgresCheckDo[]|undefined> {
+  static async checkUploadDoc(signal?: AbortSignal) : Promise<IProgresCheckDo[]|undefined> {
     try {
       const db      = this.db;  
       const builder = db({ t1: this.TB_DO })
@@ -704,9 +704,9 @@ class DoModel extends BaseModel {
     } 
   }
 
-  static async updateStatusDo(
+  static async updateStatusDoc(
     trx: Knex | Knex.Transaction = this.db,
-    input: IUpdateDoPayload
+    input: IUpdateDocPayload
   ) {
     const uploadAt = input.uploadAt.replace(/^(\d{2})-(\d{2})-(\d{4}) /, '$3-$2-$1 ');
     

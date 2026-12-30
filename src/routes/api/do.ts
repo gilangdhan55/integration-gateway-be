@@ -10,9 +10,9 @@ doRoutes.post("/upload", authenticate, doController.uploadDocuments);
 doRoutes.post("/re-upload", doController.reUploadDocuments); // untuk reupload otomatis 
 doRoutes.post("/detail", authenticate, doController.detailDocuments);
 
-doRoutes.get("/check-progress-do", doController.checkProgressDo);
+doRoutes.get("/check-upload", doController.checkUploadDoc);
 doRoutes.post("/check-upload-master", doController.checkUpdateMaster);
-doRoutes.patch("/upload-system", doController.updateUploadDo);
+doRoutes.patch("/upload-system", doController.updateUploadDoc);
 
 
 export default doRoutes;

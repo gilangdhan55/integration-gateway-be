@@ -1,9 +1,10 @@
 import { Request, Response } from "express";
 import BaseController from "../baseController.js";  
 import PoService from "../../service/PoService.js";
-import { detailDocSchemePayload, loadPoSchemePayload, searchDocSchemePayload, uploadDocSchemePayload } from "../../schemas/global.schema.js";
+import { detailDocSchemePayload, docUpdateStatusSchemas, loadPoSchemePayload, reuploadDocSchemePayload, reuploadDocSchemePayloads, searchDocSchemePayload, uploadDocSchemePayload } from "../../schemas/global.schema.js";
 import { formatZodError } from "../../helper/app-helper.js";
-import { hitProsesGrSap } from "../../service/sapApi.js";
+import { hitProsesGrSap } from "../../service/sapApi.js"; 
+import baseModel from "../../models/api/baseModel.js";
 
 class poController extends BaseController {
   private static instance: poController;  
@@ -173,6 +174,82 @@ class poController extends BaseController {
       this.handleError(res, error);
     }
   }
+
+  checkUploadDoc = (req: Request, res: Response) =>
+      this.runLocalPo(req, res, signal => PoService.checkUploadDoc(signal));
+
+  updateUploadDoc = (req: Request, res: Response) =>
+    this.runLocalPo(req, res, async signal => {
+      const parsed = docUpdateStatusSchemas.safeParse(req.body);
+      if (!parsed.success) {
+        return this.validationError(res, formatZodError(parsed.error));
+      } 
+      return PoService.updateUploadDoc(parsed.data.map((item) => ({
+        ...item,
+        userId: 'system',
+      })), signal);
+    });
+
+  private async runLocalPo(
+    req: Request,
+    res: Response,
+    run: (signal: AbortSignal) => Promise<unknown>,
+  ): Promise<void> {
+    if (res.destroyed || req.socket.destroyed) return;
+    const ip = req.ip || req.socket.remoteAddress || '';
+    if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip)) {
+      return this.sendError(res, 'Oppss this api forbidden', 403);
+    }
+
+    const controller = new AbortController();
+    const onClose = () => {
+      if (!res.writableFinished) controller.abort();
+    };
+    res.once('close', onClose);
+    try {
+      const result = await run(controller.signal);
+      if (controller.signal.aborted || res.headersSent) return;
+      this.sendResponse(res, { message: "Success", status: true, data: result });
+    } catch (error: unknown) {
+      if (!controller.signal.aborted) this.handleError(res, error);
+    } finally {
+      res.off('close', onClose);
+    }
+  }
+
+  checkUpdateMaster = (req: Request, res: Response) =>
+    this.runLocalPo(req, res, async signal => {
+      const parsed = reuploadDocSchemePayloads.safeParse(req.body);
+      if (!parsed.success) { 
+        return this.validationError(res, formatZodError(parsed.error));
+      }
+      return PoService.checkUploadMaster(parsed.data, signal);
+    });
+
+  reUploadDocuments = (req: Request, res: Response) => 
+     this.runLocalPo(req, res, async signal => {
+      const parsed = reuploadDocSchemePayload.safeParse(req.body);
+
+      if (!parsed.success) { 
+        this.validationError(res, formatZodError(parsed.error));
+        return;
+      } 
+      
+      const company = await baseModel.getCompany(parsed.data.companyId, signal);
+      signal.throwIfAborted();
+
+      if(!company) { 
+        this.sendError(res, 'Company not valid', 403); 
+        return;
+      }
+        
+      return PoService.reUploadDocuments({
+        ...parsed.data, 
+        userId: 'system',   
+        dbName: !Array.isArray(company) ? company.dbName : company[0].dbName,
+      }, signal);  
+    });
+
 }
 
 export default poController.getInstance(); 

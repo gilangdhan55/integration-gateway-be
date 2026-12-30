@@ -58,6 +58,7 @@ export function checkFilesInPath(dataRespon, docNum) {
 export const typeTrkUpload = (trkType, documentCode, type = null)  => {
   const filterTrkType = trkType.toLowerCase();
 
+  if(filterTrkType === 'item' && documentCode == 'po') return 'ITEM'; 
   if(filterTrkType === 'item' && documentCode == 'do') return 'ITEM'; 
   if(['smpl', 'lstg'].includes(filterTrkType) && documentCode == 'do') return 'IT'; 
   if(filterTrkType === 'rplc'  && documentCode == 'do') return 'RPLC'; 

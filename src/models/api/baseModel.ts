@@ -183,7 +183,8 @@ class baseModel {
   }
 
   static async getCompany(
-    companyId?: string
+    companyId?: string,
+    signal?: AbortSignal
   ): Promise<ICompany | ICompany[] | undefined> {
     const builder = db("WMS.dbo.M_Company")
     .select([
@@ -200,10 +201,10 @@ class baseModel {
     });
 
     if (companyId !== undefined) {
-      return this.query<ICompany | undefined>(builder.first());
+      return (await this.queryDocumentList<ICompany>(builder.limit(1), signal))[0];
     }
 
-    return this.query<ICompany[]>(builder);
+    return this.queryDocumentList<ICompany>(builder, signal);
   }
   
   static async countSummaryDoc(

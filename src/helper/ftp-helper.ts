@@ -40,7 +40,7 @@ export async function saveFiles(
     await fsp.writeFile(filePath, dataTxt);
     
     let result;
-    if(NODE_ENV === "development" || !allowedSave.includes(companyId)){
+    if(NODE_ENV === "developments" || !allowedSave.includes(companyId)){
       result =  {
         status: true,
         message: `File ${docNo} - ${file.name} tidak di upload karna sedang di mode staging`,

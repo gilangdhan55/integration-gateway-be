@@ -4,9 +4,9 @@ import DoModel from "../models/api/doModel.js";
 import BaseService from './BaseService.js'; 
 import type { LoadDoPayload } from "../schemas/global.schema.js";
 import { deleteFiles, execVariableFtp, getFUllPath } from "../helper/app-helper.js";
-import { typedbName, typeCompany, docCodeTypes, docUploadPayload, trkTypeOutbond, docReUploadPayload } from "../types/base.js";
+import { typedbName, typeCompany, docCodeTypes, docUploadPayload, trkTypeOutbond, docReUploadPayload, IUpdateDocPayload, ICheckUpdMaster, ICheckUpdMasterResult } from "../types/base.js";
 import { AppError } from "../utils/AppError.js";
-import { DoDocumentDetail, DoType, doValidationDoc, ICheckUpdMasterDo, ICheckUpdMasterDoResult, IDoColdspace, IDOlocalKeyDelete, IDoUpload, IDoValidationDoc, ILocalDo, IProgresCheckDo, IUpdateDoPayload } from "../types/do.js";
+import { DoDocumentDetail, DoType, doValidationDoc, IDoColdspace, IDOlocalKeyDelete, IDoUpload, IDoValidationDoc, ILocalDo, IProgresCheckDo } from "../types/do.js";
 import { IdocNumValidationResult } from "../types/base.js"; 
 import { doDataSchemas } from "../schemas/do.schema.js";
 import ItemModel from "../models/api/ItemModel.js";
@@ -176,15 +176,18 @@ class DoService extends BaseService {
   }
   
   async reUploadDocuments(
-    payload: docReUploadPayload 
+    payload: docReUploadPayload,
+    signal?: AbortSignal,
   ) : Promise<IResulUploadFIle[]|undefined>{
+    signal?.throwIfAborted();
     const { docNum, companyId, orderType, dbName, trkType, series, compCode} = payload; 
     
-    const lastUploadDo = await DoModel.getLastUploadDo(docNum, trkType, series, companyId, compCode); 
+    const lastUploadDo = await DoModel.getLastUploadDoc(docNum, trkType, series, companyId, compCode, signal); 
 
     const userId = lastUploadDo ? lastUploadDo.created_by : payload.userId;
  
-    const resultDo = await DoModel.getDoDataSap(orderType, dbName, '=', docNum, null);
+    const resultDo = await DoModel.getDoDataSap(orderType, dbName, '=', docNum, null, signal);
+    signal?.throwIfAborted();
 
     if (!resultDo || resultDo.length === 0) throw new AppError(`No data found for the provided docNum(s)`, 404);
      
@@ -204,10 +207,11 @@ class DoService extends BaseService {
     const doData                = parsed.data as unknown as IDoColdspace[];
 
     const [isSkuUpdate, isOutletUpdate] = await Promise.all([
-      this.checkSkuUpdate(doData, companyId, dbName),
-      this.checkOutletUpdate(doData, companyId, dbName)
+      this.checkSkuUpdate(doData, companyId, dbName, signal),
+      this.checkOutletUpdate(doData, companyId, dbName, signal)
     ]);
      
+    signal?.throwIfAborted();
     const folderPath            = getFUllPath(this.LOCAL_INBOX_DO);
     
     const { dataPre, dataOri }  = groupDoByOrderType(doData); 
@@ -220,6 +224,7 @@ class DoService extends BaseService {
     const isDevelopment = this.NODE_ENV === "development";
     const isAllowed = this.allowedSave.includes(companyId);
 
+    let savingFiles = false;
     for (const [key, dataGroup] of Object.entries(dataPre)) {
       const stoNo = Object.keys(dataPre[key])[0].split("#")[0];
       
@@ -237,6 +242,9 @@ class DoService extends BaseService {
 
       const isUpdateData = isOutletUpdate ? true : isSkuUpdate ? true : false;
 
+      // Once file delivery starts, finish recording the batch even on disconnect.
+      if (!savingFiles) signal?.throwIfAborted();
+      savingFiles = true;
       await saveFiles(
         folderPath,
         fileName,
@@ -304,7 +312,7 @@ class DoService extends BaseService {
       await db.transaction(saveReuploadNotifications);
     }
 
-    await this.publishNotifications(notifications);
+    await this.publishNotifications(notifications, 0, signal);
     return respon;
   }
 
@@ -321,15 +329,15 @@ class DoService extends BaseService {
     return { ...header, items };
   }
 
-  async checkProgressDo(signal?: AbortSignal) : Promise<IProgresCheckDo[]|[]> {
-    const resultDo = await DoModel.checkProgressDo(signal);
+  async checkUploadDoc(signal?: AbortSignal) : Promise<IProgresCheckDo[]|[]> {
+    const resultDo = await DoModel.checkUploadDoc(signal);
 
     if(!resultDo) return  [];
 
     return resultDo; 
   }
  
-  async updateUploadDo(input: IUpdateDoPayload[], signal?: AbortSignal) {
+  async updateUploadDoc(input: IUpdateDocPayload[], signal?: AbortSignal) {
     signal?.throwIfAborted();
     const messages: Partial<Record<number, string>> = {
       1: 'File received successfully.',
@@ -346,7 +354,7 @@ class DoService extends BaseService {
         const notifications: SavedNotification[] = [];
         for (const row of input) {
           signal?.throwIfAborted();
-          const updated = await DoModel.updateStatusDo(trx, row);
+          const updated = await DoModel.updateStatusDoc(trx, row);
           results.push({ ...row, updated });
           const { companyId, fileName, docNum, isSuccess, trkType, series, compCode } = row;
           const status = messages[isSuccess];
@@ -378,10 +386,10 @@ class DoService extends BaseService {
     return results;
   }
 
-  async checkUploadMasterDo(
-    input: ICheckUpdMasterDo[], 
+  async checkUploadMaster(
+    input: ICheckUpdMaster[], 
     signal?: AbortSignal
-  ) : Promise<ICheckUpdMasterDoResult[]> {
+  ) : Promise<ICheckUpdMasterResult[]> {
     signal?.throwIfAborted();
     
     const results = await db.transaction(async (trx) => {
@@ -545,6 +553,7 @@ class DoService extends BaseService {
     doData: IDoColdspace[],
     companyId: typeCompany,
     company: typedbName,
+    signal?: AbortSignal,
   ): Promise<boolean | undefined> {
     const skuPo = [...new Set(doData.map((item: IDoColdspace) => item.SKU))];
 
@@ -560,6 +569,7 @@ class DoService extends BaseService {
       [0, 1].includes(Number(item.is_update)),
     );
     
+    signal?.throwIfAborted();
     const resultProduct = await itemService.uploadProduct(skuUpdate, companyId);
 
     return resultProduct.length > 0;
@@ -587,6 +597,7 @@ class DoService extends BaseService {
     doData: IDoColdspace[],
     companyId: typeCompany,
     company: typedbName,
+    signal?: AbortSignal,
   ): Promise<boolean | undefined> {
     const outletDo          = this.uniqueOutlet(
       doData.filter(item => item.SITE !== 'VIRTUAL')
@@ -614,6 +625,7 @@ class DoService extends BaseService {
 
     if(outletNew.length === 0) return false;
  
+    signal?.throwIfAborted();
     const resultOutlet = await outletService.uploadOutlet(outletNew, companyId);
     
     return resultOutlet.length > 0;

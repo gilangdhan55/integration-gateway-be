@@ -13,7 +13,9 @@
     "generate:crypto": "node -e \"console.log(require('crypto').randomBytes(64).toString('hex'))\"",
     "swagger": "tsx swagger",
     "checkdo:dev": "cross-env NODE_ENV=development node service/check/checkdo.js",
-    "checkdo:start": "cross-env NODE_ENV=production pm2 start service/check/checkdo.js --name checkdo"
+    "checkdo:start": "cross-env NODE_ENV=production pm2 start service/check/checkdo.js --name checkdo",
+    "checkpo:dev": "cross-env NODE_ENV=development node service/check/checkpo.js",
+    "checkpo:start": "cross-env NODE_ENV=production pm2 start service/check/checkpo.js --name checkpo"
   },
   "keywords": [],
   "author": "",

@@ -2,6 +2,7 @@ import { typeCompany, trkTypInbound } from "./base.js";
  
  
 export interface PoDocument {
+  series: string;
   docNum: string;
   trkType: string;
   docDate: Date;
@@ -13,7 +14,7 @@ export interface PoDocument {
   compStatus: {
     compCode: string;
     wmsAsnNo?: string;
-    uploadStatus: 'Waiting Upload Sku' | 'Failed' | 'Success' | 'Waiting';
+    uploadStatus: 'Waiting Upload Sku' | 'Failed' | 'History Error' | 'Success' | 'Waiting';
     grStatus: 'Posted Sap' | 'Posted Partial' | 'GR Partial' | 'GR Arrived' | 'Waiting GR';
   }[];
   grNo: number[];
@@ -35,6 +36,7 @@ export interface HeaderPoDocument extends PoDocument {
 export interface IPoValidationDoc {
   PO_NO: number;
   PO_TYPE: 'ITEM';
+  SKU: string;
   LINE_NO: number;
   SERIES: string;
 }
@@ -129,4 +131,24 @@ export interface IPOlocalKeyDelete {
   COMP_CODE: number;
   COMPANY_ID: typeCompany;
 } 
+ 
+export interface ILocalLastUploadPo {
+  DO_NO: number;
+  ORDER_TYPE: 'ITEM'; 
+  COMPANY_ID: typeCompany; 
+  created_by: string; 
+}
+
+export interface IProgresCheckPo { 
+  COMP_CODE: number;
+  PO_NO: number | string;
+  name_file: string;
+  created_at: string;
+  is_success: null | number;
+  PO_TYPE: 'ITEM'; 
+  created_at_time: string;
+  is_new_sku: 0 | 1  
+  SERIES: string; 
+  companyId: typeCompany;
+}
  

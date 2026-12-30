@@ -3,21 +3,28 @@ import PoModel from "../models/api/poModel.js";
 import BaseService from './BaseService.js';
 import { poDataSchemas } from "../schemas/po.schema.js";
 import type { LoadPoPayload } from "../schemas/global.schema.js";
-import { typedbName, typeCompany, docCodeTypes, docUploadPayload, IdocNumValidationResult, trkTypInbound } from "../types/base.js";
+import { typedbName, typeCompany, docCodeTypes, docUploadPayload, IdocNumValidationResult, trkTypInbound, IUpdateDocPayload, docReUploadPayload, ICheckUpdMaster, ICheckUpdMasterResult } from "../types/base.js";
 import { PoDocument, ILocalPo, IPoColdspace, IPOlocalKeyDelete, IPoUpload, IPoValidationDoc, IResDetailItems } from "../types/po.js";
 import { AppError } from "../utils/AppError.js";
 import ItemModel from "../models/api/ItemModel.js";
 import { itemService } from "./item.service.js";
 import { generateFileNameTxt, groupPoByOrderType, mappingTxtPO, saveFiles } from "../helper/ftp-helper.js";
 import { IFileName, IResulUploadFIle } from "../types/ftp.js";
-import { IItemSap } from "../types/item.js";
+import { IItemSap, ISkuCreated } from "../types/item.js";
+import { db } from "../config/db.js";
+import { setTimeout as delay } from 'node:timers/promises';
+import { SavedNotification, saveNotification } from "../models/api/notificationModel.js";
+import { sseService } from "./SseService.js";
+import logger from "../config/logger.js";
+import { Knex } from "knex";
+import baseModel from "../models/api/baseModel.js";
 
 class PoService extends BaseService {
   async loadListPo(options: LoadPoPayload, signal?: AbortSignal) {
     const header = await PoModel.loadListPo(options, options.dbName, signal);
     const data: PoDocument[] = [];
-    // Two SQL parameters per document, below SQL Server's 2100 parameter limit.
-    for (const batch of chunkArray(header.data, 1000)) {
+    // Three SQL parameters per document, below SQL Server's 2100 parameter limit.
+    for (const batch of chunkArray(header.data, 650)) {
       const details = await PoModel.loadPoDetails(options.companyId, batch, signal);
       data.push(...details);
     }
@@ -32,7 +39,7 @@ class PoService extends BaseService {
   
     const {operator, docNumCondition, docNumConditionTo, docNums} = execVariableFtp(docNum);
 
-    const poData = await PoModel.checkExistDocSap(dbName, operator, docNumCondition, docNumConditionTo)  
+    const poData = await PoModel.checkExistDocSap(dbName, operator, docNumCondition, docNumConditionTo, null)  
 
     if (!poData || poData.length === 0) {
       throw new AppError(`No data found for the provided docNum(s)`, 404);
@@ -75,7 +82,7 @@ class PoService extends BaseService {
     const dataPo : IPoColdspace[]         = [];
     const fileNames : IFileName[]         = [];
     
-    const isDevelopment = this.NODE_ENV === "developments";
+    const isDevelopment = this.NODE_ENV === "development";
     const isAllowed     = this.allowedSave.includes(companyId);
     
     for (const [key, dataGroup] of Object.entries(dataPre)) {
@@ -167,6 +174,66 @@ class PoService extends BaseService {
     }
   }
 
+  async checkUploadDoc(signal?: AbortSignal)   {
+    const resultDo = await PoModel.checkUploadDoc(signal);
+
+    if(!resultDo) return  [];
+
+    return resultDo; 
+  }
+
+  async updateUploadDoc(
+    input: IUpdateDocPayload[], 
+    signal?: AbortSignal
+  ) {
+    signal?.throwIfAborted();
+    const messages: Partial<Record<number, string>> = {
+      1: 'File received successfully.',
+      2: 'Processing failed.\nThe file was moved to the history_error folder.',
+      3: 'File upload failed. The system will automatically retry the upload.',
+    };
+    const { results, notifications } = await db.transaction(async (trx) => {
+      // Knex pins this connection to trx until commit or rollback.
+      const connection = await trx.client.acquireConnection();
+      const cancel = () => connection.cancel();
+      signal?.addEventListener('abort', cancel, { once: true });
+      try {
+        const results = [];
+        const notifications: SavedNotification[] = [];
+        for (const row of input) {
+          signal?.throwIfAborted();
+          const updated = await PoModel.updateStatusDoc(trx, row);
+          results.push({ ...row, updated });
+          const { companyId, fileName, docNum, isSuccess, trkType, series, compCode } = row;
+          const status = messages[isSuccess];
+          if (updated && status) {
+            signal?.throwIfAborted();
+            notifications.push(await saveNotification(trx, 'po-upload-updated', {
+              companyId,
+              fileName,
+              compCode,
+              docNum,
+              isSuccess,
+              trkType,
+              series,
+              typedoc: 'po',
+              message: `PO file: ${fileName} - ${docNum} ${status}`,
+              timestamp: new Date().toISOString(),
+            }, isSuccess));
+          }
+        }
+        signal?.throwIfAborted();
+        return { results, notifications };
+      } finally {
+        signal?.removeEventListener('abort', cancel);
+      }
+    });
+    signal?.throwIfAborted();
+ 
+    await this.publishNotifications(notifications, 3000, signal);
+    return results;
+  }
+   
   private async checkLocalPo(
     data: IPoValidationDoc[],
     company: typeCompany,    
@@ -275,7 +342,8 @@ class PoService extends BaseService {
     folderPath: string,
     userId: string, 
     numberLog: (string | number)[],
-    company: typeCompany
+    company: typeCompany,
+    beforeCommit?: (trx: Knex.Transaction) => Promise<void>;
   }) {
     const {data, fileNames, respon, userId, folderPath, numberLog, company} = input;
  
@@ -357,7 +425,7 @@ class PoService extends BaseService {
       };
     });
     
-    const inserted = await PoModel.replacePoLocal([...numberReset], newRows, company);
+    const inserted = await PoModel.replacePoLocal([...numberReset], newRows, company, input.beforeCommit);
     const numberLogSet = new Set(numberLog.map(value => String(value)));
 
     for (const item of inserted) {
@@ -373,9 +441,226 @@ class PoService extends BaseService {
 
   }
 
+  async checkUploadMaster(
+    input: ICheckUpdMaster[], 
+    signal?: AbortSignal 
+  ) : Promise<ICheckUpdMasterResult[]> {
+    signal?.throwIfAborted();
+    
+    const results = await db.transaction(async (trx) => {
+      // Knex pins this connection to trx until commit or rollback.
+      const connection = await trx.client.acquireConnection();
+      const cancel = () => connection.cancel();
+      signal?.addEventListener('abort', cancel, { once: true });
+      try {
+        const results = []; 
+        for (const row of input) {
+          const { companyId } = row;
+          signal?.throwIfAborted();
+          const companys = await baseModel.getCompany(companyId);
+          if(!companys) continue;
+          
+          const company  = Array.isArray(companys) ? companys[0] : companys;
+ 
+          const result = await PoModel.checkExistDocSap(company.dbName, '=', row.docNum, null, row.compCode); 
+          
+          if (!result || result.length === 0) continue;
+           
+          const isSkuCreated = await this.checkSkuCreated(result); 
+          
+          results.push({
+            ...row, 
+            isSkuCreated, 
+            isOutletCreated: true
+          }); 
+        }
+        signal?.throwIfAborted();
+        return results;
+      } finally {
+        signal?.removeEventListener('abort', cancel);
+      }
+    });
+    signal?.throwIfAborted();
   
+    return results;
+  }
+  
+  async reUploadDocuments(
+    payload: docReUploadPayload,
+    signal?: AbortSignal,
+  ): Promise<IResulUploadFIle[]> {
+    signal?.throwIfAborted();
+    const { docNum, companyId, dbName, trkType, series, compCode} = payload; 
+    
+    const lastUploadDoc = await PoModel.getLastUploadDoc(docNum, trkType, series, companyId, compCode, signal);  
 
+    const userId = lastUploadDoc ? lastUploadDoc.created_by : payload.userId;
+    const condition: string = `T2.DocNum = '${docNum}'`;
+    const resultPo = await PoModel.getPoDataSap(condition, dbName, signal);
+    
+    signal?.throwIfAborted();
 
+    if (!resultPo || resultPo.length === 0) throw new AppError(`No data found for the provided docNum(s)`, 404);
+     
+    const parsed = await poDataSchemas.safeParse(resultPo.filter((item) => item.COMP_CODE === compCode)); 
+ 
+    if (!parsed.success) {
+      const details = parsed.error.issues.map((issue) => {
+        const [row, ...fieldParts] = issue.path;
+        const field = fieldParts.map(String).join(".");
+        const rowLabel = typeof row === "number" ? `row ${row + 1}` : "data";
+        return `${rowLabel}${field ? `, ${field}` : ""}: ${issue.message}`;
+      });
+
+      throw new AppError(`Invalid PO data: ${details.join("; ")}`, 422);
+    }
+    
+    const poData                = parsed.data as unknown as IPoColdspace[];
+
+    const isSkuUpdate           = await this.checkSkuUpdate(poData, companyId, dbName);
+    
+    signal?.throwIfAborted();
+    const folderPath            = getFUllPath(this.LOCAL_INBOX_PO);
+
+    const { dataOri, dataPre }  = groupPoByOrderType(poData); 
+       
+    const respon: IResulUploadFIle[]      = [];
+    const numberLog: (string | number)[]  = [];
+    const dataPo : IPoColdspace[]         = [];
+    const fileNames : IFileName[]         = [];
+    
+    const isDevelopment = this.NODE_ENV === "developments";
+    const isAllowed     = this.allowedSave.includes(companyId);
+    
+    let savingFiles = false;
+    for (const [key, dataGroup] of Object.entries(dataPre)) {
+      const stoNo = Object.keys(dataPre[key])[0].split("#")[0];
+      
+      const oxs: IPoColdspace[] = Object.values(dataGroup).flat();
+      const fileName: IFileName[] = [];
+      const txtFiles: Record<string, string> = {};
+      
+      for (const code of ["1107", "1108", "1109", "1110"]) {
+        txtFiles[code] = await mappingTxtPO(oxs, code, companyId);
+        const nameFile = await generateFileNameTxt("PO", code);
+        fileNames.push({ code, name: `${nameFile}.txt`, docNum: stoNo, trkType: key as trkTypInbound});
+        fileName.push({ code, name: `${nameFile}.txt`, docNum: stoNo, trkType: key as trkTypInbound});
+      }
+
+      if (!savingFiles) signal?.throwIfAborted();
+      savingFiles = true;
+      await saveFiles(
+        folderPath,
+        fileName,
+        txtFiles,
+        respon,
+        this.FTP_INBOX_PO ?? `./STG/INBOX/PO`,
+        companyId,
+        stoNo,
+        true,
+        isSkuUpdate,
+      );
+
+      const successFiles = respon
+        .filter((f) => f.status === true)
+        .map((f) => f.fileName);
+        
+      const dataOriPo = dataOri[key]?.[stoNo] ?? [];
+      const oksFiltered = dataOriPo
+      .filter((item) => {
+        const matchedFile = fileNames.find(
+          (f: IFileName) => f.code.toString() === item.COMP_CODE.toString(),
+        )?.name;
+        return successFiles.includes(matchedFile ?? "");
+      })
+      .map((item: IPoColdspace) => ({
+        ...item,
+        is_success: isDevelopment || isAllowed ? 1 : isSkuUpdate ? 4 : null,
+        is_new_sku: isDevelopment && isAllowed ? 0 : isSkuUpdate ? 1 : 0,
+      })); 
+
+      dataPo.push(...oksFiltered);
+    } 
+   
+    let notifications: SavedNotification[] = [];
+
+    const saveReuploadNotifications = async (trx: Knex.Transaction) => {
+      // A deadlock retry must only publish IDs from the committed attempt.
+      const saved: SavedNotification[] = [];
+      for (const row of respon) {
+        saved.push(await saveNotification(trx, 'po-upload-reupload', {
+          companyId,
+          fileName: row.fileName,
+          compCode: payload.compCode,
+          docNum,
+          status: row.status ? 'Waiting' : 'Failed',
+          trkType: payload.trkType,
+          series: payload.series,
+          typedoc: payload.trkType === 'PROD' || payload.trkType === 'RPLC' ? 'combine' : 'po',
+          message: row.status
+            ? `PO file: ${row.fileName} - ${docNum} Waiting for processing.`
+            : `PO file: ${row.fileName} - ${docNum} Re-upload failed.`,
+          timestamp: new Date().toISOString(),
+        }, row.status ? null : 3));
+      }
+      notifications = saved;
+    };
+
+    if ((!isDevelopment || isAllowed) && dataPo.length) {
+      await this.saveData({
+        data: dataPo, 
+        fileNames, 
+        respon, 
+        folderPath, 
+        userId, 
+        numberLog,
+        company: companyId,
+        beforeCommit: saveReuploadNotifications,
+      });
+    } else if (respon.length) {
+      // Failed uploads can have no PO rows to replace.
+      await db.transaction(saveReuploadNotifications);
+    }
+
+    await this.publishNotifications(notifications, 0, signal);
+    return respon;
+  }
+
+  private async publishNotifications(
+    notifications: SavedNotification[],
+    interval = 0,
+    signal?: AbortSignal,
+  ) {
+    for (const [index, { event, data }] of notifications.entries()) {
+      if (index && interval) await delay(interval, undefined, { signal });
+      signal?.throwIfAborted();
+      try {
+        await sseService.sendToCompany(data.companyId, event, data, signal);
+      } catch (error) {
+        signal?.throwIfAborted();
+        logger.error(`PO notification ${data.notificationId} failed for ${data.companyId}: ${String(error)}`);
+      }
+    }
+  } 
+
+  private async checkSkuCreated(
+    doData: IPoValidationDoc[] 
+  ): Promise<boolean> {
+    const skuPo = [...new Set(doData.map((item: IPoValidationDoc) => item.SKU))];
+
+    if (skuPo.length === 0)  return false
+
+    const checkSku = await ItemModel.getExistsSku(skuPo);
+     
+    if (!checkSku) return false;
+
+    const skuNotCreated = checkSku.filter((item: ISkuCreated) =>
+      [0].includes(Number(item.isExists)),
+    ); 
+ 
+    return skuNotCreated.length === 0;
+  }
+  
 }
 
 export default new PoService();

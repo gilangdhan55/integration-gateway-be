@@ -14,8 +14,7 @@ async function processDO() {
   console.time(label);
 
   try {
-    const responseDo = await fetchData("GET",`${PRIVATE_API}/do/check-progress-do?time=${new Date().getTime()}`);
-
+    const responseDo = await fetchData("GET",`${PRIVATE_API}/do/check-upload?time=${new Date().getTime()}`);
     
     if(!responseDo.status) {
       throw new Error(responseDo);
@@ -48,7 +47,7 @@ async function processDO() {
 
 async function doCheckUpdMaster(data) {
   if(data.length < 1) return 0;
-  console.log(`doCheckUpdMaster : ${data.length}`);
+  console.log(`${print.info('[STEP]')} doCheckUpdMaster : ${data.length}`);
 
   const paramCheck = [...new Set(data.map((item) => ({
     docNum: item.DO_NO,
@@ -76,7 +75,7 @@ async function doCheckUpdMaster(data) {
       item.compCode === row.COMP_CODE
     );
     
-    if(!row) continue;
+    if(!findRow) continue;
     if(row.is_new_outlet > 0) { 
       if(findRow.isOutletCreated) reUploadData.push(row);
     }else if(row.is_new_outlet) {
@@ -91,7 +90,7 @@ async function doCheckUpdMaster(data) {
 
 async function doCheckNormal(data) {
   if(data.length < 1) return 0;
-  console.log(`doCheckNormal : ${data.length}`);
+  console.log(`${print.info('[STEP]')} doCheckNormal : ${data.length}`);
 
   const resCheckFile = await fetchData(
     "POST",
@@ -148,7 +147,7 @@ async function doCheckNormal(data) {
 
 async function doReuploadFile(data) {
   if(data.length < 1) return 0;
-  console.log(`doReuploadFile : ${data.length}`);
+  console.log(`${print.info('[STEP]')} doReuploadFile : ${data.length}`);
   
   const param = data.map((item) => ({
     docNum: item.DO_NO,

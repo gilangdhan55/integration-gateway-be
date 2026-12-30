@@ -1,10 +1,9 @@
 import { Request, Response } from "express";
 import BaseController from "../baseController.js";  
 import DoService from "../../service/DoService.js";
-import { detailDocSchemePayload, loadDoSchemePayload, reuploadDocSchemePayload, reuploadDocSchemePayloads, searchDocSchemePayload, uploadDocSchemePayload } from "../../schemas/global.schema.js";
+import { detailDocSchemePayload, docUpdateStatusSchemas, loadDoSchemePayload, reuploadDocSchemePayload, reuploadDocSchemePayloads, searchDocSchemePayload, uploadDocSchemePayload } from "../../schemas/global.schema.js";
 import { formatZodError } from "../../helper/app-helper.js";
-import { docUploadPayload } from "../../types/base.js";
-import { doUpdateStatusSchemas } from "../../schemas/do.schema.js";
+import { docUploadPayload } from "../../types/base.js"; 
 import baseModel from "../../models/api/baseModel.js";
 
 class doController extends BaseController {
@@ -181,16 +180,16 @@ class doController extends BaseController {
     }
   }
 
-  checkProgressDo = (req: Request, res: Response) =>
-    this.runLocalDo(req, res, signal => DoService.checkProgressDo(signal));
+  checkUploadDoc = (req: Request, res: Response) =>
+    this.runLocalDo(req, res, signal => DoService.checkUploadDoc(signal));
 
-  updateUploadDo = (req: Request, res: Response) =>
+  updateUploadDoc = (req: Request, res: Response) =>
     this.runLocalDo(req, res, async signal => {
-      const parsed = doUpdateStatusSchemas.safeParse(req.body);
+      const parsed = docUpdateStatusSchemas.safeParse(req.body);
       if (!parsed.success) {
         return this.validationError(res, formatZodError(parsed.error));
       }
-      return DoService.updateUploadDo(parsed.data.map((item) => ({
+      return DoService.updateUploadDoc(parsed.data.map((item) => ({
         ...item,
         userId: 'system',
       })), signal);
@@ -202,53 +201,35 @@ class doController extends BaseController {
       if (!parsed.success) { 
         return this.validationError(res, formatZodError(parsed.error));
       }
-      return DoService.checkUploadMasterDo(parsed.data, signal);
+      return DoService.checkUploadMaster(parsed.data, signal);
     });
-
-  reUploadDocuments = async (req: Request, res: Response): Promise<void>  => {
-    try { 
-      const ip = req.ip || req.socket.remoteAddress || ''; 
-      
-      const isLocalhost =
-        ip === '127.0.0.1' ||
-        ip === '::1' ||
-        ip === '::ffff:127.0.0.1';
-
-      if (!isLocalhost) {
-        this.sendError(res, 'Oppss this api forbidden', 403); 
-        return;
-      }
+  
+  reUploadDocuments = (req: Request, res: Response) => 
+     this.runLocalDo(req, res, async signal => {
 
       const parsed = reuploadDocSchemePayload.safeParse(req.body);
 
-      if (!parsed.success) {
-        console.log(parsed.error)
+      if (!parsed.success) { 
         this.validationError(res, formatZodError(parsed.error));
         return;
       } 
-  
-      const company = await baseModel.getCompany(parsed.data.companyId);
+      
+      const company = await baseModel.getCompany(parsed.data.companyId, signal);
+      signal.throwIfAborted();
 
       if(!company) { 
         this.sendError(res, 'Company not valid', 403); 
         return;
       }
-       
-      const result  = await DoService.reUploadDocuments({
+        
+      return DoService.reUploadDocuments({
         ...parsed.data, 
         userId: 'system',   
-        dbName: !Array.isArray(company) ? company.dbName : company[0].dbName
-      });  
+        dbName: !Array.isArray(company) ? company.dbName : company[0].dbName,
+      }, signal);  
+    });
 
-      this.sendResponse(res, {
-        message: "Success",
-        status: true, 
-        data:result
-      });
-    } catch (error: unknown) {
-      this.handleError(res, error);
-    }
-  }
+   
    
 
 }
